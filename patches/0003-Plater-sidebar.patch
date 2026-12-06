@@ -9,7 +9,7 @@
  #include "QueuePrintContext.hpp"
  #include "SendMultiMachinePage.hpp"
  #include "SendToPrinter.hpp"
-@@ -1064,6 +1066,18 @@
+@@ -1064,6 +1066,18 @@ struct Sidebar::priv
  
      //wxComboBox *                m_comboBox_print_preset;
      wxStaticLine *              m_staticline1;
@@ -28,7 +28,7 @@
      StaticBox* m_panel_filament_title;
      wxStaticText* m_staticText_filament_settings;
      ScalableButton *  m_bpButton_add_filament{nullptr};
-@@ -1442,6 +1456,76 @@
+@@ -1442,6 +1456,76 @@ void Sidebar::priv::adjust_filament_title_layout()
  
      m_panel_filament_title->Layout();
  }
@@ -105,10 +105,11 @@
  bool Sidebar::priv::is_fila_switch_ready()
  {
      if (!wxGetApp().plater()->is_same_printer_for_connected_and_selected(false)) {
-@@ -4383,6 +4467,88 @@
+@@ -4382,6 +4466,95 @@ Sidebar::Sidebar(Plater *parent)
+         scrolled_sizer->Add(p->m_panel_printer_content, 0, wxEXPAND, 0);
      }
  
-     {
++    {
 +    // ===== 起始 G-code 直改（自定义扩展）=====================================
 +    // A1 / A1 mini 上「自动热床调平 / 动态流量校准」只是随任务下发的任务参数，
 +    // 固件并不会因此跳过 machine_start_gcode 里的 M622 J1 条件块，那两个开关无效。
@@ -174,7 +175,14 @@
 +    for (auto* opt : {p->m_option_gcode_flow, p->m_option_gcode_bed, p->m_option_gcode_extrude}) {
 +        gcode_v->Add(opt, 0, wxEXPAND | wxLEFT | wxRIGHT, FromDIP(10));
 +        gcode_v->AddSpacer(FromDIP(2));
-+        opt->Bind(EVT_SWITCH_PRINT_OPTION, [this](wxCommandEvent &e) {
++        opt->Bind(EVT_SWITCH_PRINT_OPTION, [this, opt](wxCommandEvent &e) {
++            // 关闭「热床调平」是不可逆的物理风险：先让用户确认板面状态，取消则把开关拨回去
++            if (opt == p->m_option_gcode_bed && e.GetString() == wxString("on") &&
++                !Slic3r::GUI::gcode_ui::confirm_skip_bed_leveling(this)) {
++                opt->restoreValue();
++                e.Skip();
++                return;
++            }
 +            p->apply_gcode_tune_to_preset();
 +            e.Skip();
 +        });
@@ -190,11 +198,10 @@
 +    p->sync_gcode_tune_ui();
 +    }
 +
-+    {
+     {
      // add filament title
      p->m_panel_filament_title = new StaticBox(p->scrolled, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL | wxBORDER_NONE);
-     p->m_panel_filament_title->SetBackgroundColor(title_bg);
-@@ -6307,6 +6473,7 @@
+@@ -6307,6 +6480,7 @@ void Sidebar::update_presets(Preset::Type preset_type)
      {
          update_all_preset_comboboxes();
          p->show_preset_comboboxes();

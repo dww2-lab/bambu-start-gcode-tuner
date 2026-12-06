@@ -28,6 +28,7 @@ Bambu Studio 的「发送打印」对话框里有「自动热床调平」「动�
 - 开：删掉两行标记，再把区块内每行开头的 `;` 去掉一个 —— 原本是注释的行经历 `;` → `;;` → `;`，所以**可完整还原，幂等**
 - 落盘只替换当前机器预设 JSON 里 `machine_start_gcode` 这一个字符串值，键入顺序、`inherits` / `include` / `instantiation` 等全部逐字节保留；首次改写自动留 `.capbak` 备份
 - 切换后立刻让当前切片结果失效（走 `on_config_change` → `Print::apply`），不用再去点「发送打印」
+- **关闭「热床调平」前弹风险确认框**（侧栏与发送打印对话框两条路径都会拦）：跳过 G29 后机器只复用上一次保存的网格，换板、板面有残料、板没卡到位都可能导致首层失败甚至刮板；确认才会写入，点「否」开关自动拨回
 - 中文界面显示中文，其它语言沿用官方词条
 
 ## 支持的机型
@@ -138,9 +139,9 @@ build_win.bat -d C:\deps
 | 文件 | 性质 | 内容 |
 |---|---|---|
 | `src/slic3r/GUI/StartGcodeTuner.hpp` | 新增（约 470 行，纯标准库） | 段落定位、开关改写、JSON 定点替换、写前自检 |
-| `src/slic3r/GUI/StartGcodeTunerUi.hpp` | 新增（约 40 行） | 中英双语文案（运行时按界面语言选择） |
-| `src/slic3r/GUI/Plater.cpp` | +167 行 | 侧栏折叠分区、三个开关、同步与写盘 |
-| `src/slic3r/GUI/SelectMachine.cpp` | +152 行 | 「发送打印」对话框同款开关 |
+| `src/slic3r/GUI/StartGcodeTunerUi.hpp` | 新增（约 80 行） | 中英双语文案（运行时按界面语言选择）+ 关闭热床调平的风险确认框 |
+| `src/slic3r/GUI/Plater.cpp` | +174 行 | 侧栏折叠分区、三个开关、同步与写盘 |
+| `src/slic3r/GUI/SelectMachine.cpp` | +160 行 | 「发送打印」对话框同款开关 |
 | `src/slic3r/GUI/SelectMachine.hpp` | +12 行 | 成员与槽声明 |
 
 全部是**纯插入**，没有删改上游任何一行，补丁可逐块审阅。
@@ -186,6 +187,6 @@ DISCLAIMER.md   免责声明与使用条款（使用前必读，安装程序会�
 
 ## English
 
-Unofficial patch for Bambu Studio (≥ 02.09.02.62) that adds a **Start G-code** panel to the left sidebar. On A1 / A1 mini the "Auto bed leveling" / "Dynamic flow calibration" checkboxes in the print dialog are no-ops: the firmware still runs the `M622 J1` blocks inside the machine preset's `machine_start_gcode`. This patch lets you comment those blocks out (and restore them losslessly) from the UI, editing only the `machine_start_gcode` string of the current machine preset.
+Unofficial patch for Bambu Studio (≥ 02.09.02.62) that adds a **Start G-code** panel to the left sidebar. On A1 / A1 mini the "Auto bed leveling" / "Dynamic flow calibration" checkboxes in the print dialog are no-ops: the firmware still runs the `M622 J1` blocks inside the machine preset's `machine_start_gcode`. This patch lets you comment those blocks out (and restore them losslessly) from the UI, editing only the `machine_start_gcode` string of the current machine preset. Turning **bed leveling off** shows a risk-confirmation dialog first (both the sidebar and the send-to-print dialog paths) — skipping G29 means the printer only reuses the last saved mesh, and a different/dirty/unseated plate can fail the first layer or scratch it.
 
 Source patches only, AGPL-3.0, no official binaries bundled. Tested on Windows with A1 0.4 nozzle. Build instructions in [docs/build-windows.md](docs/build-windows.md).

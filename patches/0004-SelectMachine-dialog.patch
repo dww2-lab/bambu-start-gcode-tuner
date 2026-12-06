@@ -10,7 +10,7 @@
  
  #include "libslic3r/Utils.hpp"
  #include "libslic3r/LocalesUtils.hpp"
-@@ -840,6 +843,59 @@
+@@ -840,6 +843,59 @@ SelectMachineDialog::SelectMachineDialog(Plater *plater)
      option_timelapse->insert_extra_widget(m_timelapse_folder_btn);
  
      auto options_sizer = new wxBoxSizer(wxVERTICAL);
@@ -70,7 +70,7 @@
  
      m_sizer_options = new wxGridSizer(0, 2, FromDIP(5), FromDIP(10));
      m_sizer_options->Add(option_timelapse, 0, wxEXPAND);
-@@ -890,6 +946,8 @@
+@@ -890,6 +946,8 @@ SelectMachineDialog::SelectMachineDialog(Plater *plater)
      options_sizer->Add(m_sizer_options, 0, wxEXPAND, 0);
      options_sizer->Add(0, 0, 1, wxTOP, FromDIP(8));
      options_sizer->Add(m_pa_value_panel);
@@ -79,7 +79,7 @@
      options_sizer->Add(0, 0, 1, wxTOP, FromDIP(12));
      options_sizer->Add(m_options_line_panel, 0, wxEXPAND, 0);
  
-@@ -910,6 +968,11 @@
+@@ -910,6 +968,11 @@ SelectMachineDialog::SelectMachineDialog(Plater *plater)
          print_opt->Bind(EVT_SWITCH_PRINT_OPTION, [this](auto& e) { save_option_vals(); e.Skip();});
      }
  
@@ -91,7 +91,7 @@
      option_auto_bed_level->Hide();
      option_flow_dynamics_cali->Hide();
      option_nozzle_offset_cali_cali->Hide();
-@@ -3554,6 +3617,95 @@
+@@ -3554,6 +3617,103 @@ void SelectMachineDialog::save_option_vals(MachineObject *obj) {
      }
  }
  
@@ -124,6 +124,14 @@
 +
 +void SelectMachineDialog::on_gcode_tune_changed(wxCommandEvent &event)
 +{
++    // 关闭「热床调平」不可逆：先确认板面状态，取消则把开关拨回来
++    PrintOption *src = dynamic_cast<PrintOption *>(event.GetEventObject());
++    if (src == m_option_gcode_bed && event.GetString() == wxString("on") &&
++        !Slic3r::GUI::gcode_ui::confirm_skip_bed_leveling(this)) {
++        if (m_option_gcode_bed) m_option_gcode_bed->restoreValue();
++        event.Skip();
++        return;
++    }
 +    apply_gcode_tune();
 +    event.Skip();
 +}

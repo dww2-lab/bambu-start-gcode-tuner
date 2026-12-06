@@ -1,7 +1,7 @@
 new file mode 100644
 --- /dev/null
 +++ b/src/slic3r/GUI/StartGcodeTunerUi.hpp
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,82 @@
 +#ifndef slic3r_GUI_StartGcodeTunerUi_hpp_
 +#define slic3r_GUI_StartGcodeTunerUi_hpp_
 +
@@ -14,6 +14,7 @@ new file mode 100644
 +// ---------------------------------------------------------------------------
 +
 +#include <wx/string.h>
++#include <wx/msgdlg.h>
 +
 +#include "I18N.hpp"
 +#include "GUI_App.hpp"
@@ -33,6 +34,49 @@ new file mode 100644
 +inline wxString tr(const char *en, const char *zh)
 +{
 +    return is_zh() ? wxString::FromUTF8(zh) : _L(en);
++}
++
++// ---------------------------------------------------------------------------
++// 关闭「热床调平」前的确认框
++//
++// 这一项和其它两项不同：跳过流量校准/校准线最多是打印质量差一点，而跳过 G29
++// 意味着机器不再测当前板面，只复用机器里存的旧网格。换过板、板子没卡到位、
++// 动过 Z 轴，首层就可能直接失败甚至刮板。所以要拦一次，让用户在动手之前
++// 先确认打印板状态。
++//
++// 这里用 wxMessageDialog 而不是项目里的 MessageDialog：后者会连带拉进
++// BBLStatusBar 等一串重头文件，而本头文件是在 GUI_App.hpp 之后很早被包含的，
++// 容易踩到 include 顺序问题。原生对话框在三个平台上都能用。
++// ---------------------------------------------------------------------------
++inline bool confirm_skip_bed_leveling(wxWindow *parent)
++{
++    const wxString msg = tr(
++        "This will comment out the G29 auto bed leveling in machine_start_gcode.\n"
++        "\n"
++        "The printer will no longer measure the current build plate. It only reuses the mesh\n"
++        "that was measured last time and saved on the machine. The first layer will very\n"
++        "likely fail, and the nozzle may scratch the plate, if any of these apply:\n"
++        "\n"
++        "  - you switched to a different plate type or thickness (textured PEI / smooth / high-temp)\n"
++        "  - the plate is not clean, the glue is uneven, or the plate is not seated properly\n"
++        "  - the Z axis, the nozzle or the bed screws were touched recently\n"
++        "\n"
++        "Disable bed leveling anyway?",
++        "将要注释掉 machine_start_gcode 里的 G29 自动热床调平。\n"
++        "\n"
++        "跳过之后，机器不再重新测量当前打印板，只会复用上一次保存在机器里的网格。\n"
++        "以下任一情况，首层都很可能失败，甚至刮伤打印板：\n"
++        "\n"
++        "  · 换过不同材质或厚度的打印板（纹理 PEI / 光面 / 高温板）\n"
++        "  · 板面有残料、胶水厚薄不均，或打印板没有卡到位\n"
++        "  · 最近动过 Z 轴、喷嘴或热床螺丝\n"
++        "\n"
++        "确定要关闭热床调平吗？");
++
++    wxMessageDialog dlg(parent, msg,
++                        tr("Risk notice: skipping bed leveling", "风险提示：跳过自动热床调平"),
++                        wxICON_WARNING | wxYES_NO | wxNO_DEFAULT);
++    return dlg.ShowModal() == wxID_YES;
 +}
 +
 +} // namespace gcode_ui
