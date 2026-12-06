@@ -146,7 +146,7 @@ namespace BambuGcodeTunerSetup
             _text.MouseWheel += delegate { CheckEnd(); };
             _text.KeyUp += delegate { CheckEnd(); };
             _text.MouseUp += delegate { CheckEnd(); };
-            _text.Resize += delegate { CheckEnd(); };
+            _text.Resize += delegate { SetTextMargin(); CheckEnd(); };
 
             _watch = new Timer();
             _watch.Interval = 250;
@@ -172,6 +172,7 @@ namespace BambuGcodeTunerSetup
             _text.Text = text ?? "";
             if (_text.IsHandleCreated)
             {
+                SetTextMargin();
                 _text.SelectionStart = 0;
                 _text.SelectionLength = 0;
                 _text.ScrollToCaret();
@@ -182,6 +183,7 @@ namespace BambuGcodeTunerSetup
                 {
                     try
                     {
+                        SetTextMargin();
                         _text.SelectionStart = 0;
                         _text.SelectionLength = 0;
                         _text.ScrollToCaret();
@@ -189,6 +191,18 @@ namespace BambuGcodeTunerSetup
                     catch { }
                 };
             }
+        }
+
+        /// <summary>给正文加内边距，否则首行会紧贴边框、左侧没有留白。</summary>
+        private void SetTextMargin()
+        {
+            if (!_text.IsHandleCreated) return;
+            int w = _text.ClientSize.Width;
+            int h = _text.ClientSize.Height;
+            if (w < 60 || h < 40) return;
+            var r = new Native.RECT { Left = 12, Top = 8, Right = w - 14, Bottom = h - 8 };
+            try { Native.SendMessage(_text.Handle, Native.EM_SETRECT, IntPtr.Zero, ref r); }
+            catch { }
         }
 
         private int VisibleLines()

@@ -14,6 +14,10 @@ import sys
 import unicodedata
 import pathlib
 
+# 分隔线的目标宽度（按半角字符计）。
+# 安装器里的文本框大约只有 55~60 个半角字符宽，写 78 会被折成两行，很难看。
+RULE_W = 52
+
 
 def dwidth(s):
     """按终端显示宽度计算（中日韩全角算 2）。"""
@@ -56,7 +60,7 @@ def convert(md_text):
         # 水平线
         if re.fullmatch(r"-{3,}|\*{3,}|_{3,}", stripped):
             out.append("")
-            out.append("─" * 78)
+            out.append("─" * RULE_W)
             out.append("")
             i += 1
             continue
@@ -82,12 +86,12 @@ def convert(md_text):
             text = strip_inline(m.group(2)).strip()
             out.append("")
             if level == 1:
-                out.append("=" * 78)
+                out.append("=" * RULE_W)
                 out.append(text)
-                out.append("=" * 78)
+                out.append("=" * RULE_W)
             elif level == 2:
                 out.append(text)
-                out.append("-" * min(78, max(20, dwidth(text))))
+                out.append("-" * min(RULE_W, max(20, dwidth(text))))
             elif level == 3:
                 out.append("")
                 out.append("【%s】" % text if not text.startswith("English") else text)
