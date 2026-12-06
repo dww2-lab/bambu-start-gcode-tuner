@@ -11,6 +11,10 @@ deps_dest/
 *.ilk
 *.exp
 
+# .NET 编译中间产物（安装程序）
+[Bb]in/
+[Oo]bj/
+
 # 预设备份与个人文件
 *.capbak
 *.official.bak
@@ -30,3 +34,7 @@ _ptest/
 .vs/
 .vscode/
 .idea/
+
+# 安装程序产物：源码在同一仓库，AGPL 允许随源码一起分发
+!installer/dist/*.exe
+!installer/dist/*.exe.config

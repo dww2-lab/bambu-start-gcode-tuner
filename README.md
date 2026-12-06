@@ -47,17 +47,54 @@ Bambu Studio 的「发送打印」对话框里有「自动热床调平」「动�
 
 ## 安装
 
-### 方式一：替换官方 DLL（推荐，需管理员）
+### 方式一：用安装程序（推荐）
+
+`installer/dist/BambuGcodeTunerSetup.exe` —— 约 90 KB 单文件，基于 .NET Framework 4.7.1（Win10 1803+ / Win11 系统自带），**不需要安装任何运行时**。
+
+用法：把编译好的 `BambuStudio.dll` 放在 exe 同目录（或同目录的 `payload\` 下），双击运行。
+
+安装程序会做这些事：
+
+1. **强制读完免责声明**：全文 2 万余字（20 节），必须滚动到最后一行，勾选框才解锁；勾选之后「同意并继续」才可点击。正文直接从 `DISCLAIMER.md` 生成并内嵌进 exe，两边不可能不一致
+2. 自动探测 Bambu Studio 安装目录与版本
+3. 校验所选 DLL：是不是 64 位 PE、是不是 DLL 映像、文件名、体积、版本是否与软件一致（**版本不一致直接阻断**，不允许跳过的硬性检查）
+4. 检测 Studio 进程；被占用时提示，可选择一键结束（会提醒未保存内容将丢失）
+5. 备份原 DLL —— **只备份一次**，避免把已替换过的文件误当成官方原版
+6. 写临时文件 → 校验哈希 → 原子替换 → 再校验哈希；任一环节失败自动从备份回滚
+7. 写入安装记录 `bambu-gcode-tuner.install.ini`，用于下次识别安装状态
+
+**提权时机**：程序以普通权限启动（读声明不需要管理员），只有在你点了「开始安装」、并且确认过替换内容之后，才请求 UAC。
+
+命令行参数（可选）：
+
+```bat
+:: 指定安装目录与 DLL
+BambuGcodeTunerSetup.exe --root "D:\Portable\Bambu Studio" --payload "D:\build\BambuStudio.dll"
+
+:: 无人值守（跳过界面，但校验一步不少；退出码 0=成功 1=失败）
+BambuGcodeTunerSetup.exe --quiet --root "..." --payload "..." --log setup.log --kill
+
+:: 只还原
+BambuGcodeTunerSetup.exe --quiet --restore --root "..."
+```
+
+构建安装程序见 [installer/README.md](installer/README.md)。
+
+![第 1 步：免责声明未读到底时，勾选框与「同意并继续」都是禁用的](docs/images/installer-step1.png)
+
+![第 2 步：自动检测安装目录与版本，逐项校验所选 DLL](docs/images/installer-step2.png)
+
+### 方式二：手动替换（需管理员，不推荐）
 
 1. 按 [docs/build-windows.md](docs/build-windows.md) 编译出 `BambuStudio.dll`
-2. 关闭 Bambu Studio
+2. 完全退出 Bambu Studio（任务管理器里确认没有残留进程）
 3. 备份 `C:\Program Files\Bambu Studio\BambuStudio.dll`
 4. 用编译产物覆盖它（需管理员权限）
 5. 正常启动 Studio
 
-`scripts/install.ps1` 就是上面几步的自动化版本（自提权、只备份一次、被占用时改名再拷贝）。
+手动路径没有任何校验与回滚，容易踩「版本不符 → 启动崩溃」和「把已改过的文件当原版备份」这两个坑。`scripts/install.ps1` 是这一流程的半自动版本。
 
-### 方式二：便携目录（不碰官方安装）
+### 方式三：便携目录（不碰官方安装）
 
 把整套编译产物连同官方安装目录里的资源一起复制出来，用独立配置目录启动：
 
@@ -69,10 +106,11 @@ bambu-studio.exe --datadir "D:\bs-dev-data"
 
 ## 还原
 
-- 预设：把 `*.json.capbak` 改名回 `*.json`（`system\BBL\machine\` 下，A1 通常是 `Bambu Lab A1 0.4 nozzle template machine_start_gcode.json.capbak`）
+- **DLL**：用安装程序点「还原官方 DLL」，或命令行 `BambuGcodeTunerSetup.exe --quiet --restore --root "..."`。它会把 `BambuStudio.dll.official.bak` 复制回去并移除安装记录
+- 也可以手动恢复 `BambuStudio.dll.official.bak`，或直接重装官方版本
+- **预设**：把 `*.json.capbak` 改名回 `*.json`（`system\BBL\machine\` 下，A1 通常是 `Bambu Lab A1 0.4 nozzle template machine_start_gcode.json.capbak`）
 - 或者把三个开关全部打开，`apply()` 会还原成与原文件**逐字节相同**的内容
-- DLL：恢复 `BambuStudio.dll.official.bak`，或直接重装官方版本
-- 彻底干净：删除 `%APPDATA%\BambuStudio\system\BBL`，重启后 Studio 会从安装目录重新释放官方预设
+- **彻底干净**：删除 `%APPDATA%\BambuStudio\system\BBL`，重启后 Studio 会从安装目录重新释放官方预设
 
 ## 编译
 
@@ -117,6 +155,7 @@ build_win.bat -d C:\deps
 
 ## Roadmap
 
+- [x] 安装程序：强制阅读免责声明、版本/映像校验、备份与回滚、一键还原
 - [ ] 侧栏按 `state()` 结果隐藏不存在的段
 - [ ] 独立 CLI 工具：不换 DLL，直接改自己账号下的预设 JSON（跨版本可用）
 - [ ] 更多机型的段落标记表（P1S / X1C 的起始 G-code 结构不同，需要单独定位）
@@ -125,10 +164,11 @@ build_win.bat -d C:\deps
 ## 目录结构
 
 ```
-patches/     五个统一 diff 补丁（顺序应用即可）
-docs/        机制说明、编译说明、安装与风险
-scripts/     构建辅助脚本、安装脚本
-DISCLAIMER.md  免责声明（使用前必读）
+patches/        五个统一 diff 补丁（顺序应用即可）
+docs/           机制说明、编译说明
+scripts/        构建辅助脚本、安装脚本
+installer/      安装程序源码（C# / WinForms）+ 构建脚本 + 生成的 exe
+DISCLAIMER.md   免责声明与使用条款（使用前必读，安装程序会强制阅读）
 ```
 
 ## 机制细节

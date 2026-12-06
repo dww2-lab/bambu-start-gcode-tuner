@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net471</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>BambuGcodeTunerSetup</AssemblyName>
+    <RootNamespace>BambuGcodeTunerSetup</RootNamespace>
+    <LangVersion>7.3</LangVersion>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <Version>1.0.0</Version>
+    <FileVersion>1.0.0.0</FileVersion>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <AssemblyTitle>Bambu Studio 起始 G-code 调参器 安装程序</AssemblyTitle>
+    <Product>Bambu G-code Tuner Setup</Product>
+    <Company>dww2-lab</Company>
+    <Copyright>Copyright (C) 2026 dww2-lab</Copyright>
+    <NeutralLanguage>zh-CN</NeutralLanguage>
+    <SatelliteResourceLanguages>zh-CN</SatelliteResourceLanguages>
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <!-- 本机已安装 .NET Framework 4.7.1 参考程序集时直接用，避免联网还原 NuGet 包 -->
+  <PropertyGroup>
+    <_NetFxRef Condition="Exists('$(MSBuildProgramFiles32)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.7.1\mscorlib.dll')">$(MSBuildProgramFiles32)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.7.1</_NetFxRef>
+    <_NetFxRef Condition="'$(_NetFxRef)'=='' and Exists('$(MSBuildProgramFilesX86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.7.1\mscorlib.dll')">$(MSBuildProgramFilesX86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.7.1</_NetFxRef>
+    <FrameworkPathOverride Condition="'$(_NetFxRef)'!=''">$(_NetFxRef)</FrameworkPathOverride>
+  </PropertyGroup>
+
+  <!-- 没有本机参考程序集时（只有 dotnet SDK 的机器）回退到官方引用包 -->
+  <ItemGroup Condition="'$(_NetFxRef)'==''">
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net471" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="disclaimer.txt" />
+  </ItemGroup>
+
+</Project>
