@@ -15,9 +15,11 @@
 ```bat
 git clone --branch v02.09.02.62 https://github.com/bambulab/BambuStudio.git
 cd BambuStudio
-git apply -p1 --check ..\bambu-start-gcode-tuner\patches\*.patch
-git apply -p1 ..\bambu-start-gcode-tuner\patches\*.patch
+git -c core.autocrlf=false apply -p1 --check ..\bambu-start-gcode-tuner\patches\*.patch
+git -c core.autocrlf=false apply -p1 ..\bambu-start-gcode-tuner\patches\*.patch
 ```
+
+`-c core.autocrlf=false` 是必要的：Windows 上全局 `core.autocrlf=true` 时，`git apply` 会把写入的工作区文件转成 CRLF，补丁上下文行与磁盘行尾就不一致了，后续再打补丁会失败。若已经打歪了，`git checkout -- .` 回到干净状态重来。
 
 五个补丁是**纯插入**，冲突只可能出现在版本不一致时。若版本相同而 `git apply` 报 `patch does not apply`，先 `git diff` 看上游那一带是否被改动。
 

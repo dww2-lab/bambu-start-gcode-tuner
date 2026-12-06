@@ -80,9 +80,9 @@ bambu-studio.exe --datadir "D:\bs-dev-data"
 :: 1. 取源码（与补丁同一个版本）
 git clone --branch v02.09.02.62 https://github.com/bambulab/BambuStudio.git
 
-:: 2. 打补丁
+:: 2. 打补丁（-c core.autocrlf=false 避免行尾被自动转换）
 cd BambuStudio
-git apply -p1 path\to\bambu-start-gcode-tuner\patches\*.patch
+git -c core.autocrlf=false apply -p1 path\to\bambu-start-gcode-tuner\patches\*.patch
 
 :: 3. 构建依赖 + 主程序（上游脚本，首次约 1-2 小时）
 build_win.bat -d C:\deps
