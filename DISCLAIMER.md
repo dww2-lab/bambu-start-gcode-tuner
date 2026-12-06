@@ -2,7 +2,7 @@
 
 **适用范围**：本仓库 `bambu-start-gcode-tuner` 中的全部代码、补丁、文档与脚本（下称「本项目」）。
 **最后更新**：2026-12-07
-**维护者**：dww2
+**维护者**：dww2-lab（https://github.com/dww2-lab）
 
 ---
 
