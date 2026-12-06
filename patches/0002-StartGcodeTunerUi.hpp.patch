@@ -1,0 +1,42 @@
+new file mode 100644
+--- /dev/null
++++ b/src/slic3r/GUI/StartGcodeTunerUi.hpp
+@@ -0,0 +1,38 @@
++#ifndef slic3r_GUI_StartGcodeTunerUi_hpp_
++#define slic3r_GUI_StartGcodeTunerUi_hpp_
++
++// ---------------------------------------------------------------------------
++// 「起始 G-code」扩展栏的界面文案（中英双语）
++//
++// 官方 i18n 词条是从 Resources/i18n/*.po 编译出来的 .mo，新增词条要重新编译语言包
++// 并且随安装包一起替换，成本高且容易和官方文件冲突。这里改走运行时判断：
++// 当前界面语言是 zh_CN 就直接给中文，其它语言沿用 _L() 的官方翻译（即英文原文）。
++// ---------------------------------------------------------------------------
++
++#include <wx/string.h>
++
++#include "I18N.hpp"
++#include "GUI_App.hpp"
++#include "libslic3r/AppConfig.hpp"
++
++namespace Slic3r {
++namespace GUI {
++namespace gcode_ui {
++
++inline bool is_zh()
++{
++    AppConfig *cfg = wxGetApp().app_config;
++    return cfg != nullptr && cfg->get("language") == "zh_CN";
++}
++
++// zh 传 UTF-8 中文；en 走官方词条，非中文环境行为与原来完全一致
++inline wxString tr(const char *en, const char *zh)
++{
++    return is_zh() ? wxString::FromUTF8(zh) : _L(en);
++}
++
++} // namespace gcode_ui
++} // namespace GUI
++} // namespace Slic3r
++
++#endif // slic3r_GUI_StartGcodeTunerUi_hpp_

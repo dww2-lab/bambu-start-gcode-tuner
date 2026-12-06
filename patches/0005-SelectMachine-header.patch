@@ -1,0 +1,28 @@
+--- a/src/slic3r/GUI/SelectMachine.hpp
++++ b/src/slic3r/GUI/SelectMachine.hpp
+@@ -347,6 +347,13 @@
+     std::unordered_map<string, PrintOption*> m_checkbox_list;
+     std::list<PrintOption*>                  m_checkbox_list_order;
+ 
++    // 起始 G-code 直改（自定义扩展）：直接改写当前机器预设的 machine_start_gcode
++    wxPanel*                            m_gcode_tune_panel{ nullptr };
++    Label*                              m_gcode_tune_hint{ nullptr };
++    PrintOption*                        m_option_gcode_flow{ nullptr };
++    PrintOption*                        m_option_gcode_bed{ nullptr };
++    PrintOption*                        m_option_gcode_extrude{ nullptr };
++
+     std::shared_ptr<int>                m_token = std::make_shared<int>(0);
+     std::vector<MachineObject*>         m_list;
+     std::vector<FilamentInfo>           m_filaments;
+@@ -689,6 +696,11 @@
+     bool use_timelapse_memory_logic() const;
+     void check_tpu_aero_flow_cali(MachineObject* obj);
+ 
++    // 起始 G-code 直改（自定义扩展）
++    void sync_gcode_tune_ui();                              // 按预设当前内容刷新三个开关
++    void apply_gcode_tune();                                // 把开关状态写回预设的 G-code
++    void on_gcode_tune_changed(wxCommandEvent& event);
++
+     // material items
+     void clear_material_infos();
+     // The card class (MaterialItem or MaterialItemHotend) is picked when the card is

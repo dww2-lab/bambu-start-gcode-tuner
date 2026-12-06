@@ -1,0 +1,474 @@
+new file mode 100644
+--- /dev/null
++++ b/src/slic3r/GUI/StartGcodeTuner.hpp
+@@ -0,0 +1,470 @@
++#ifndef slic3r_GUI_StartGcodeTuner_hpp_
++#define slic3r_GUI_StartGcodeTuner_hpp_
++
++// ---------------------------------------------------------------------------
++// 起始 G-code 段落开关（自定义扩展）
++//
++// 背景：A1 / A1 mini 上打印对话框里的「自动热床调平 / 动态流量校准」只是任务参数，
++// 固件并不会因此跳过 M622 J1 条件块（实测 + 官方论坛确认）。要真正关掉，只能改
++// machine_start_gcode 文本。
++//
++// 本模块提供无损、可逆、幂等的文本改写：
++//   关 = 段内每行前加一个 ';'，并用 ;@@CAP-OFF / ;@@CAP-END 标记包裹
++//   开 = 去掉标记行，并把段内每行还原（删掉第一个 ';'）
++// 段内原本的注释会经历 ';' -> ';;' -> ';'，因此可完美还原。
++// ---------------------------------------------------------------------------
++
++#include <algorithm>
++#include <cstdio>
++#include <map>
++#include <sstream>
++#include <string>
++#include <vector>
++
++#include <boost/nowide/fstream.hpp>
++#include <nlohmann/json.hpp>
++
++namespace Slic3r {
++namespace GUI {
++namespace start_gcode_tuner {
++
++struct Segment
++{
++    std::string              key;
++    std::vector<std::string> markers; // 全部命中才认定为该段
++};
++
++inline const std::vector<Segment>& segments()
++{
++    static const std::vector<Segment> s = {
++        {"gcode_flow_cali",     {"M983 F", "M984"}},
++        {"gcode_bed_leveling",  {"G29 A1 X", "M500 ; save cali data"}},
++        {"gcode_extrude_test",  {"G1 X108.000 Y1.000"}},
++    };
++    return s;
++}
++
++inline std::vector<std::string> split_lines(const std::string& text)
++{
++    std::vector<std::string> out;
++    std::string              cur;
++    for (char c : text) {
++        if (c == '\n') {
++            if (!cur.empty() && cur.back() == '\r') cur.pop_back();
++            out.push_back(cur);
++            cur.clear();
++        } else {
++            cur.push_back(c);
++        }
++    }
++    out.push_back(cur);
++    return out;
++}
++
++inline std::string join_lines(const std::vector<std::string>& lines)
++{
++    std::string out;
++    for (size_t i = 0; i < lines.size(); ++i) {
++        if (i) out.push_back('\n');
++        out += lines[i];
++    }
++    return out;
++}
++
++inline std::string trim(const std::string& s)
++{
++    size_t a = s.find_first_not_of(" \t\r\n");
++    if (a == std::string::npos) return "";
++    size_t b = s.find_last_not_of(" \t\r\n");
++    return s.substr(a, b - a + 1);
++}
++
++inline bool starts_with(const std::string& s, const std::string& p)
++{
++    return s.size() >= p.size() && s.compare(0, p.size(), p) == 0;
++}
++
++// 找所有顶层 M622 ... M623 块（用计数法处理块内嵌套的 M622 J0 重试块）
++inline std::vector<std::pair<int, int>> find_m622_blocks(const std::vector<std::string>& lines)
++{
++    std::vector<std::pair<int, int>> out;
++    const int                        n = (int) lines.size();
++    for (int i = 0; i < n; ++i) {
++        const std::string head = trim(lines[i]);
++        if (!starts_with(head, "M622")) continue;
++        if (!lines[i].empty() && (lines[i][0] == ' ' || lines[i][0] == '\t')) continue; // 只要顶层
++        int depth = 0, j = i;
++        for (; j < n; ++j) {
++            const std::string t = trim(lines[j]);
++            if (starts_with(t, "M622")) ++depth;
++            else if (starts_with(t, "M623")) {
++                if (--depth == 0) break;
++            }
++        }
++        if (j < n) {
++            out.emplace_back(i, j);
++            i = j;
++        }
++    }
++    return out;
++}
++
++// 返回 {key -> (start, end)}，行号闭区间
++inline std::map<std::string, std::pair<int, int>> locate(const std::vector<std::string>& lines)
++{
++    std::map<std::string, std::pair<int, int>> out;
++    const auto                                 blocks = find_m622_blocks(lines);
++    for (const auto& seg : segments()) {
++        for (const auto& b : blocks) {
++            std::string body;
++            for (int i = b.first; i <= b.second; ++i) body += lines[i] + "\n";
++            bool all = true;
++            for (const auto& m : seg.markers)
++                if (body.find(m) == std::string::npos) { all = false; break; }
++            if (all) {
++                out[seg.key] = b;
++                break;
++            }
++        }
++    }
++    return out;
++}
++
++inline std::string off_marker(const std::string& key) { return ";@@CAP-OFF " + key; }
++inline std::string end_marker(const std::string& key) { return ";@@CAP-END " + key; }
++
++// 判断三个段的状态。true=代码在（开），false=已被注释（关），不存在则不出现在 map 里
++inline std::map<std::string, bool> state(const std::string& gcode)
++{
++    const auto lines = split_lines(gcode);
++    std::map<std::string, bool> out;
++    for (const auto& seg : segments()) {
++        bool has_off = false;
++        for (const auto& l : lines)
++            if (trim(l) == off_marker(seg.key)) { has_off = true; break; }
++        if (has_off) out[seg.key] = false;
++    }
++    const auto pos = locate(lines);
++    for (const auto& seg : segments()) {
++        if (out.count(seg.key)) continue;
++        if (pos.count(seg.key)) out[seg.key] = true;
++    }
++    return out;
++}
++
++// 只处理一段，返回是否发生改动
++inline bool set_one(std::vector<std::string>& lines, const Segment& seg, bool enable, bool& changed)
++{
++    int off_at = -1, end_at = -1;
++    for (int i = 0; i < (int) lines.size(); ++i) {
++        const std::string t = trim(lines[i]);
++        if (off_at < 0 && t == off_marker(seg.key)) off_at = i;
++        else if (end_at < 0 && t == end_marker(seg.key)) end_at = i;
++    }
++
++    if (enable) {
++        if (off_at < 0 || end_at < 0 || end_at < off_at) return true; // 没关过，无需动作
++        std::vector<std::string> body;
++        body.reserve(end_at - off_at - 1);
++        for (int i = off_at + 1; i < end_at; ++i) {
++            if (!lines[i].empty() && lines[i][0] == ';') body.push_back(lines[i].substr(1));
++            else body.push_back(lines[i]);
++        }
++        lines.erase(lines.begin() + off_at, lines.begin() + end_at + 1);
++        lines.insert(lines.begin() + off_at, body.begin(), body.end());
++        changed = true;
++        return true;
++    }
++
++    if (off_at >= 0 && end_at >= 0) return true; // 已经关着
++    const auto pos = locate(lines);
++    auto       it  = pos.find(seg.key);
++    if (it == pos.end()) return true; // 该预设里本来没这段
++    const int a = it->second.first, b = it->second.second;
++
++    std::vector<std::string> block;
++    block.push_back(off_marker(seg.key));
++    for (int i = a; i <= b; ++i) block.push_back(";" + lines[i]);
++    block.push_back(end_marker(seg.key));
++
++    lines.erase(lines.begin() + a, lines.begin() + b + 1);
++    lines.insert(lines.begin() + a, block.begin(), block.end());
++    changed = true;
++    return true;
++}
++
++// 主入口：want 里没有的 key 不动
++inline std::string apply(const std::string& gcode, const std::map<std::string, bool>& want, bool& changed)
++{
++    changed                = false;
++    auto              lines = split_lines(gcode);
++    const std::string crlf  = (gcode.find("\r\n") != std::string::npos) ? "\r\n" : "\n";
++    for (const auto& seg : segments()) {
++        auto it = want.find(seg.key);
++        if (it == want.end()) continue;
++        bool ch = false;
++        set_one(lines, seg, it->second, ch);
++        if (ch) changed = true;
++    }
++    std::string out = join_lines(lines);
++    if (crlf == "\r\n") {
++        std::string tmp;
++        for (size_t i = 0; i < out.size(); ++i) {
++            if (out[i] == '\n' && (i == 0 || out[i - 1] != '\r')) tmp += "\r\n";
++            else tmp.push_back(out[i]);
++        }
++        out.swap(tmp);
++    }
++    return out;
++}
++
++// ===========================================================================
++// 落盘
++//
++// 注意：绝对不能用 Preset::save() / ConfigBase::save_to_json() 去写系统预设。
++// 那条路径是把内存里的 config 整份拍平重写：会丢掉 include / instantiation /
++// setting_id，并把 "inherits" 写成空串（config 里这只是一项普通字符串，内存中
++// 是空的）。下次启动读取时就报
++//   Failed loading configuration file .../machine/xxx.json: Can not find inherits:
++// 整个预设库加载失败，软件没法用。
++//
++// 正确做法：只改 JSON 文件里 "machine_start_gcode" 这一个字符串的值，其余字节
++// 原样保留；gcode 通常不在预设本体里，而在它 include 的 template 文件里，
++// 所以先解析 include 找到真正存放 gcode 的那个文件。
++// ===========================================================================
++
++inline bool read_text_file(const std::string& path, std::string& out)
++{
++    boost::nowide::ifstream f(path.c_str(), std::ios::binary);
++    if (!f) return false;
++    std::ostringstream ss;
++    ss << f.rdbuf();
++    out = ss.str();
++    return true;
++}
++
++inline bool file_readable(const std::string& path)
++{
++    boost::nowide::ifstream f(path.c_str(), std::ios::binary);
++    return static_cast<bool>(f);
++}
++
++inline bool write_text_file(const std::string& path, const std::string& data)
++{
++    boost::nowide::ofstream f(path.c_str(), std::ios::binary | std::ios::trunc);
++    if (!f) return false;
++    f.write(data.data(), static_cast<std::streamsize>(data.size()));
++    f.flush();
++    return f.good();
++}
++
++// 去掉 UTF-8 BOM，返回是否原本带 BOM
++inline bool strip_bom(std::string& s)
++{
++    if (s.size() >= 3 && (unsigned char) s[0] == 0xEF && (unsigned char) s[1] == 0xBB && (unsigned char) s[2] == 0xBF) {
++        s.erase(0, 3);
++        return true;
++    }
++    return false;
++}
++
++inline std::string json_escape(const std::string& s)
++{
++    std::string out;
++    out.reserve(s.size() + 32);
++    for (unsigned char c : s) {
++        switch (c) {
++        case '"':  out += "\\\""; break;
++        case '\\': out += "\\\\"; break;
++        case '\n': out += "\\n";  break;
++        case '\r': out += "\\r";  break;
++        case '\t': out += "\\t";  break;
++        case '\b': out += "\\b";  break;
++        case '\f': out += "\\f";  break;
++        default:
++            if (c < 0x20) {
++                char buf[8];
++                std::snprintf(buf, sizeof(buf), "\\u%04x", (unsigned) c);
++                out += buf;
++            } else {
++                out.push_back(static_cast<char>(c));
++            }
++        }
++    }
++    return out;
++}
++
++// 只替换 "key": "…" 这一处字符串值，文件其余部分（键顺序、缩进、其它键）不动
++inline bool patch_json_string(std::string& json, const std::string& key, const std::string& value)
++{
++    const std::string quoted = "\"" + key + "\"";
++    size_t            k      = json.find(quoted);
++    while (k != std::string::npos) {
++        size_t p = k + quoted.size();
++        while (p < json.size() && (json[p] == ' ' || json[p] == '\t' || json[p] == '\r' || json[p] == '\n')) ++p;
++        if (p < json.size() && json[p] == ':') {
++            ++p;
++            while (p < json.size() && (json[p] == ' ' || json[p] == '\t' || json[p] == '\r' || json[p] == '\n')) ++p;
++            if (p >= json.size() || json[p] != '"') return false;
++            size_t q    = p + 1;
++            bool   esc  = false;
++            while (q < json.size()) {
++                const char c = json[q];
++                if (esc) esc = false;
++                else if (c == '\\') esc = true;
++                else if (c == '"') break;
++                ++q;
++            }
++            if (q >= json.size()) return false;
++            json.replace(p, q - p + 1, "\"" + json_escape(value) + "\"");
++            return true;
++        }
++        k = json.find(quoted, k + 1);
++    }
++    return false;
++}
++
++inline std::string parent_dir(const std::string& file)
++{
++    const size_t p = file.find_last_of("/\\");
++    return (p == std::string::npos) ? std::string() : file.substr(0, p);
++}
++
++// 读一个 json 文件里的 machine_start_gcode（不存在则返回 false）
++inline bool read_gcode_from_json(const std::string& path, std::string& gcode)
++{
++    std::string text;
++    if (!read_text_file(path, text)) return false;
++    strip_bom(text);
++    try {
++        nlohmann::json j = nlohmann::json::parse(text.begin(), text.end(), nullptr, true, true);
++        if (!j.is_object()) return false;
++        auto it = j.find("machine_start_gcode");
++        if (it == j.end() || !it->is_string()) return false;
++        gcode = it->get<std::string>();
++        return true;
++    } catch (...) {
++        return false;
++    }
++}
++
++// 找出真正存放 machine_start_gcode 的文件：
++//   1) 预设本体里就有 → 就是本体
++//   2) 否则看 "include" 列表，逐个找同目录的 "<名字>.json"
++inline std::string find_gcode_file(const std::string& preset_file, std::string& gcode)
++{
++    std::string text;
++    if (!read_text_file(preset_file, text)) return std::string();
++    strip_bom(text);
++    try {
++        nlohmann::json j = nlohmann::json::parse(text.begin(), text.end(), nullptr, true, true);
++        if (!j.is_object()) return std::string();
++        auto it = j.find("machine_start_gcode");
++        if (it != j.end() && it->is_string()) {
++            gcode = it->get<std::string>();
++            return preset_file;
++        }
++        auto inc = j.find("include");
++        if (inc != j.end() && inc->is_array()) {
++            const std::string dir = parent_dir(preset_file);
++            for (const auto& v : *inc) {
++                if (!v.is_string()) continue;
++                const std::string cand = dir + "/" + v.get<std::string>() + ".json";
++                if (read_gcode_from_json(cand, gcode)) return cand;
++            }
++        }
++    } catch (...) {
++    }
++    return std::string();
++}
++
++struct WriteResult
++{
++    bool        ok      = false;
++    bool        changed = false;
++    std::string target;     // 实际写入的文件
++    std::string backup;     // 首次改写前的备份
++    std::string gcode;      // 写入后的完整 gcode
++    std::string error;
++};
++
++// 把三个开关的状态落到当前机器预设上（只改 gcode，不动 JSON 结构）
++inline WriteResult write_preset(const std::string& preset_file, const std::map<std::string, bool>& want)
++{
++    WriteResult r;
++    std::string gcode;
++    const std::string target = find_gcode_file(preset_file, gcode);
++    if (target.empty()) {
++        r.error = "machine_start_gcode not found";
++        return r;
++    }
++    const std::string new_g = apply(gcode, want, r.changed);
++    r.target                = target;
++    r.gcode                 = new_g;
++    if (!r.changed) {
++        r.ok = true;
++        return r;
++    }
++
++    std::string text;
++    if (!read_text_file(target, text)) {
++        r.error = "read failed";
++        return r;
++    }
++    const bool had_bom = strip_bom(text);
++
++    const std::string bak = target + ".capbak";
++    if (!file_readable(bak)) {
++        std::string orig;
++        if (read_text_file(target, orig)) write_text_file(bak, orig);
++    }
++    r.backup = bak;
++
++    std::string patched = text;
++    if (!patch_json_string(patched, "machine_start_gcode", new_g)) {
++        r.error = "json patch failed";
++        return r;
++    }
++
++    // 写前自检：必须仍是合法 JSON、gcode 读回来一致、且除它之外的键一个都没少
++    try {
++        nlohmann::json oj = nlohmann::json::parse(text.begin(), text.end(), nullptr, true, true);
++        nlohmann::json nj = nlohmann::json::parse(patched.begin(), patched.end(), nullptr, true, true);
++        if (!nj.is_object()) {
++            r.error = "verify: not an object";
++            return r;
++        }
++        auto it = nj.find("machine_start_gcode");
++        if (it == nj.end() || !it->is_string() || it->get<std::string>() != new_g) {
++            r.error = "verify: gcode mismatch";
++            return r;
++        }
++        for (auto o = oj.begin(); o != oj.end(); ++o) {
++            if (nj.find(o.key()) == nj.end()) {
++                r.error = "verify: lost key " + o.key();
++                return r;
++            }
++        }
++        if (nj.size() < oj.size()) {
++            r.error = "verify: keys dropped";
++            return r;
++        }
++    } catch (const std::exception& e) {
++        r.error = std::string("verify: json parse: ") + e.what();
++        return r;
++    }
++
++    if (had_bom) patched = std::string("\xEF\xBB\xBF") + patched;
++    if (!write_text_file(target, patched)) {
++        r.error = "write failed";
++        return r;
++    }
++    r.ok = true;
++    return r;
++}
++
++} // namespace start_gcode_tuner
++} // namespace GUI
++} // namespace Slic3r
++
++#endif // slic3r_GUI_StartGcodeTuner_hpp_

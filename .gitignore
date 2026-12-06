@@ -1,0 +1,32 @@
+# 依赖与构建产物
+build/
+build_*/
+deps/
+deps_dest/
+*.dll
+*.exe
+*.pdb
+*.lib
+*.obj
+*.ilk
+*.exp
+
+# 预设备份与个人文件
+*.capbak
+*.official.bak
+*.loaded.bak
+official_backup/
+*.json.capbak
+
+# 日志与临时
+*.log
+*.bmp
+*.tmp
+node-cache/
+_pristine/
+_ptest/
+
+# 编辑器
+.vs/
+.vscode/
+.idea/

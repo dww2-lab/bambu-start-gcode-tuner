@@ -1,0 +1,189 @@
+--- a/src/slic3r/GUI/SelectMachine.cpp
++++ b/src/slic3r/GUI/SelectMachine.cpp
+@@ -3,6 +3,9 @@
+ #include "QueuePrintContext.hpp"
+ #include "I18N.hpp"
+ #include "DevSendPrintHelpers.h"
++#include "StartGcodeTuner.hpp"   // 起始 G-code 段落开关（自定义扩展）
++#include "StartGcodeTunerUi.hpp" // 该扩展栏的中英文案
++#include <boost/filesystem.hpp>
+ 
+ #include "libslic3r/Utils.hpp"
+ #include "libslic3r/LocalesUtils.hpp"
+@@ -840,6 +843,59 @@
+     option_timelapse->insert_extra_widget(m_timelapse_folder_btn);
+ 
+     auto options_sizer = new wxBoxSizer(wxVERTICAL);
++    // ===== 起始 G-code 直改（自定义扩展）=====================================
++    // 在 A1 / A1 mini 上，下方的「自动热床调平 / 动态流量校准」只是随任务下发的
++    // 运行参数，固件并不会因此跳过 machine_start_gcode 里的 M622 J1 条件块，
++    // 所以那两项勾选对实际动作无效。这一栏直接改写当前机器预设的 G-code 文本，
++    // 是唯一真正能省下这几分钟的开关。
++    m_gcode_tune_panel = new wxPanel(m_options_other, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL);
++    m_gcode_tune_panel->SetBackgroundColour(*wxWHITE);
++    {
++        auto *tune_v = new wxBoxSizer(wxVERTICAL);
++
++        auto *tune_title = new Label(m_gcode_tune_panel,
++            Slic3r::GUI::gcode_ui::tr("Start G-code (direct edit of the current machine preset)",
++                                      "起始 G-code（直接改写当前机器预设）"));
++        tune_title->SetFont(Label::Body_12);
++        tune_title->SetForegroundColour(wxColour(90, 90, 90));
++        tune_v->Add(tune_title, 0, wxEXPAND | wxBOTTOM, FromDIP(2));
++
++        auto *tune_grid = new wxGridSizer(0, 2, FromDIP(5), FromDIP(10));
++
++        m_option_gcode_flow = new PrintOption(m_gcode_tune_panel,
++            Slic3r::GUI::gcode_ui::tr("Flow cali code", "流量校准"),
++            Slic3r::GUI::gcode_ui::tr("Comment out the M983/M984 block in machine_start_gcode.\nSaves about 3-5 minutes on A1 / A1 mini.",
++                                      "注释掉 machine_start_gcode 里的 M983 / M984 区块。\nA1 / A1 mini 上大约省 3-5 分钟。"),
++            ops_no_auto, "gcode_flow_cali");
++
++        m_option_gcode_bed = new PrintOption(m_gcode_tune_panel,
++            Slic3r::GUI::gcode_ui::tr("Bed level code", "热床调平"),
++            Slic3r::GUI::gcode_ui::tr("Comment out the G29 A1 + M500 block. The mesh stored on the machine is still applied through G29.2 S1.",
++                                      "注释掉 G29 A1 + M500 区块。机器里已保存的调平网格仍会由 G29.2 S1 生效。"),
++            ops_no_auto, "gcode_bed_leveling");
++
++        m_option_gcode_extrude = new PrintOption(m_gcode_tune_panel,
++            Slic3r::GUI::gcode_ui::tr("Cali line code", "校准线"),
++            Slic3r::GUI::gcode_ui::tr("Comment out the second calibration line pass (E10 / Z-0.7).",
++                                      "注释掉第二条校准线的挤出段（E10 / Z-0.7）。"),
++            ops_no_auto, "gcode_extrude_test");
++
++        tune_grid->Add(m_option_gcode_flow, 0, wxEXPAND);
++        tune_grid->Add(m_option_gcode_bed, 0, wxEXPAND);
++        tune_grid->Add(m_option_gcode_extrude, 0, wxEXPAND);
++        tune_v->Add(tune_grid, 0, wxEXPAND);
++
++        m_gcode_tune_hint = new Label(m_gcode_tune_panel, wxEmptyString);
++        m_gcode_tune_hint->SetFont(Label::Body_12);
++        m_gcode_tune_hint->SetForegroundColour(wxColour(255, 111, 0));
++        m_gcode_tune_hint->Hide();
++        tune_v->Add(m_gcode_tune_hint, 0, wxEXPAND | wxTOP, FromDIP(2));
++
++        m_gcode_tune_panel->SetSizer(tune_v);
++        m_gcode_tune_panel->Layout();
++        m_gcode_tune_panel->Fit();
++    }
++    options_sizer->Add(m_gcode_tune_panel, 0, wxEXPAND | wxBOTTOM, FromDIP(10));
+ 
+     m_sizer_options = new wxGridSizer(0, 2, FromDIP(5), FromDIP(10));
+     m_sizer_options->Add(option_timelapse, 0, wxEXPAND);
+@@ -890,6 +946,8 @@
+     options_sizer->Add(m_sizer_options, 0, wxEXPAND, 0);
+     options_sizer->Add(0, 0, 1, wxTOP, FromDIP(8));
+     options_sizer->Add(m_pa_value_panel);
++
++
+     options_sizer->Add(0, 0, 1, wxTOP, FromDIP(12));
+     options_sizer->Add(m_options_line_panel, 0, wxEXPAND, 0);
+ 
+@@ -910,6 +968,11 @@
+         print_opt->Bind(EVT_SWITCH_PRINT_OPTION, [this](auto& e) { save_option_vals(); e.Skip();});
+     }
+ 
++    for (auto *gcode_opt : {m_option_gcode_flow, m_option_gcode_bed, m_option_gcode_extrude}) {
++        gcode_opt->Bind(EVT_SWITCH_PRINT_OPTION, &SelectMachineDialog::on_gcode_tune_changed, this);
++    }
++    sync_gcode_tune_ui();
++
+     option_auto_bed_level->Hide();
+     option_flow_dynamics_cali->Hide();
+     option_nozzle_offset_cali_cali->Hide();
+@@ -3554,6 +3617,95 @@
+     }
+ }
+ 
++// ===== 起始 G-code 直改（自定义扩展）=========================================
++void SelectMachineDialog::sync_gcode_tune_ui()
++{
++    if (!m_option_gcode_flow || !m_option_gcode_bed || !m_option_gcode_extrude) return;
++    PresetBundle *pb = wxGetApp().preset_bundle;
++    if (!pb) return;
++
++    Preset &preset = pb->printers.get_edited_preset();
++    if (!preset.config.has("machine_start_gcode")) return;
++
++    const auto st = Slic3r::GUI::start_gcode_tuner::state(preset.config.opt_string("machine_start_gcode"));
++    bool       any_shown = false;
++    for (auto *opt : {m_option_gcode_flow, m_option_gcode_bed, m_option_gcode_extrude}) {
++        auto it = st.find(opt->getParam());
++        if (it == st.end()) { opt->Hide(); continue; }
++        opt->Show();
++        opt->setValue(it->second ? "on" : "off");
++        any_shown = true;
++    }
++    if (m_gcode_tune_panel) {
++        m_gcode_tune_panel->Show(any_shown);
++        m_gcode_tune_panel->Layout();
++        m_gcode_tune_panel->Fit();
++    }
++    if (m_options_other) { m_options_other->Layout(); m_options_other->Fit(); }
++}
++
++void SelectMachineDialog::on_gcode_tune_changed(wxCommandEvent &event)
++{
++    apply_gcode_tune();
++    event.Skip();
++}
++
++void SelectMachineDialog::apply_gcode_tune()
++{
++    PresetBundle *pb = wxGetApp().preset_bundle;
++    if (!pb) return;
++
++    Preset &preset = pb->printers.get_edited_preset();
++    if (!preset.config.has("machine_start_gcode")) return;
++    if (preset.file.empty()) return;
++
++    std::map<std::string, bool> want;
++    want["gcode_flow_cali"]    = m_option_gcode_flow    && m_option_gcode_flow->getValue()    == "on";
++    want["gcode_bed_leveling"] = m_option_gcode_bed     && m_option_gcode_bed->getValue()     == "on";
++    want["gcode_extrude_test"] = m_option_gcode_extrude && m_option_gcode_extrude->getValue() == "on";
++
++    const std::string old_g = preset.config.opt_string("machine_start_gcode");
++    bool              changed = false;
++    const std::string new_g = Slic3r::GUI::start_gcode_tuner::apply(old_g, want, changed);
++    if (!changed) return;
++
++    // 只改 JSON 里 machine_start_gcode 那一处；Preset::save() 会把 inherits/include
++    // 一起写坏，导致下次启动整个预设库加载失败（"Can not find inherits:"）
++    const auto res = Slic3r::GUI::start_gcode_tuner::write_preset(preset.file, want);
++    if (!res.ok) {
++        if (m_gcode_tune_hint) {
++            m_gcode_tune_hint->SetLabel(wxString::Format(
++                Slic3r::GUI::gcode_ui::tr("Write failed: %s", "写入失败：%s"),
++                wxString::FromUTF8(res.error.c_str())));
++            m_gcode_tune_hint->Wrap(FromDIP(660));
++            m_gcode_tune_hint->Show();
++        }
++        if (m_gcode_tune_panel) { m_gcode_tune_panel->Layout(); m_gcode_tune_panel->Fit(); }
++        if (m_options_other) { m_options_other->Layout(); m_options_other->Fit(); }
++        return;
++    }
++
++    // 内存里同步，本次切片立即生效
++    DynamicPrintConfig changed_cfg;
++    changed_cfg.set_key_value("machine_start_gcode", new ConfigOptionString(res.gcode));
++    preset.config.apply(changed_cfg);
++
++    // 让当前切片结果立即失效，行为与其它设置项一致
++    if (Plater *plater = wxGetApp().plater()) plater->on_config_change(changed_cfg);
++
++    if (m_gcode_tune_hint) {
++        wxString msg = wxString::Format(
++            Slic3r::GUI::gcode_ui::tr("Written to \"%s\". Reslice the plate to apply it. Original backup: *.capbak",
++                                      "已写入「%s」，重新切片后生效。原始备份：*.capbak"),
++            wxString::FromUTF8(preset.name.c_str()));
++        m_gcode_tune_hint->SetLabel(msg);
++        m_gcode_tune_hint->Wrap(FromDIP(660));
++        m_gcode_tune_hint->Show();
++    }
++    if (m_gcode_tune_panel) { m_gcode_tune_panel->Layout(); m_gcode_tune_panel->Fit(); }
++    if (m_options_other) { m_options_other->Layout(); m_options_other->Fit(); }
++}
++
+ void SelectMachineDialog::check_tpu_aero_flow_cali(MachineObject* obj)
+ {
+     if (!obj) return;

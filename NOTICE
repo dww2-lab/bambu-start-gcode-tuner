@@ -1,0 +1,38 @@
+Bambu Studio 起始 G-code 调优器
+Copyright (C) 2026  <作者/仓库维护者>
+
+This repository contains modifications to Bambu Studio.
+
+Bambu Studio is Copyright (C) 2021-2026 Bambu Lab, and is licensed under the
+GNU Affero General Public License, version 3. Bambu Studio is based on
+PrusaSlicer by Prusa Research, likewise AGPL-3.0, originally based on Slic3r
+by Alessandro Ranellucci.
+
+Upstream: https://github.com/bambulab/BambuStudio
+Modification baseline: version 02.09.02.62 (see upstream version.inc)
+
+Modified files in this repository:
+
+  src/slic3r/GUI/StartGcodeTuner.hpp        (new)
+  src/slic3r/GUI/StartGcodeTunerUi.hpp      (new)
+  src/slic3r/GUI/Plater.cpp                 (insertions only)
+  src/slic3r/GUI/SelectMachine.cpp          (insertions only)
+  src/slic3r/GUI/SelectMachine.hpp          (insertions only)
+
+All changes are provided as patches under patches/, as the complete
+corresponding source of the modification, in accordance with AGPL-3.0
+section 5 and section 6.
+
+Trademarks: "Bambu Lab", "Bambu Studio", "PrusaSlicer" and "Slic3r" are the
+property of their respective owners. This project is unofficial and is not
+affiliated with, endorsed by, or supported by Bambu Lab. The names are used
+only to describe what this patch applies to.
+
+No official assets are redistributed here: no Bambu Lab binaries, no machine
+or filament presets, no icons or translations. Those are obtained by the user
+from the official distribution.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. Modifying machine presets and replacing components of an installed
+application can affect print quality, void warranties, or damage hardware.
+Use at your own risk.
