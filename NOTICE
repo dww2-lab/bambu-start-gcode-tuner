@@ -1,5 +1,5 @@
 Bambu Studio 起始 G-code 调优器
-Copyright (C) 2026  <作者/仓库维护者>
+Copyright (C) 2026  dww2
 
 This repository contains modifications to Bambu Studio.
 
@@ -36,3 +36,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED. Modifying machine presets and replacing components of an installed
 application can affect print quality, void warranties, or damage hardware.
 Use at your own risk.
+
+See DISCLAIMER.md for the full disclaimer, the specific risks of disabling
+each calibration block, and the limits of liability.
