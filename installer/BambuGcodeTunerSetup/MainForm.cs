@@ -137,6 +137,7 @@ namespace BambuGcodeTunerSetup
             _disclaimer = new DisclaimerView(LoadDisclaimerText());
             _disclaimer.Accepted += delegate
             {
+                Program.AgreedAt = DateTime.Now;   // 记录同意时刻，安装成功后写入 install.ini
                 ShowInstallPage();
             };
 

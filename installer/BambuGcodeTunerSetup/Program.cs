@@ -11,12 +11,46 @@ namespace BambuGcodeTunerSetup
         public const string ProjectUrl = "https://github.com/dww2-lab/bambu-start-gcode-tuner";
         public const string DisclaimerUrl = ProjectUrl + "/blob/main/DISCLAIMER.md";
 
+        /// <summary>内嵌免责声明对应的文档版本号，随 DISCLAIMER.md 修订而更新。</summary>
+        public const string DisclaimerVersion = "2.0";
+
+        /// <summary>用户在界面勾选同意免责声明的时间；命令行模式为 MinValue。</summary>
+        public static DateTime AgreedAt = DateTime.MinValue;
+
+        /// <summary>内嵌免责声明（manifest 资源原字节）的 SHA256，启动时计算一次，写入安装记录作为证据。</summary>
+        public static string DisclaimerSha256 = "";
+
         internal static CliOptions Options;
+
+        /// <summary>对内嵌免责声明资源计算 SHA256。失败时留空，只影响证据字段，不阻断安装。</summary>
+        public static void ComputeDisclaimerSha()
+        {
+            try
+            {
+                var asm = Assembly.GetExecutingAssembly();
+                foreach (var n in asm.GetManifestResourceNames())
+                {
+                    if (!n.EndsWith("disclaimer.txt", StringComparison.OrdinalIgnoreCase)) continue;
+                    using (var s = asm.GetManifestResourceStream(n))
+                    using (var sha = new System.Security.Cryptography.SHA256Managed())
+                    {
+                        byte[] hash = sha.ComputeHash(s);
+                        var sb = new System.Text.StringBuilder(hash.Length * 2);
+                        foreach (byte b in hash) sb.Append(b.ToString("x2"));
+                        DisclaimerSha256 = sb.ToString();
+                    }
+                    break;
+                }
+            }
+            catch { }
+        }
 
         [STAThread]
         private static void Main(string[] args)
         {
             Options = CliOptions.Parse(args);
+            ComputeDisclaimerSha();
+            if (Options.AgreedAt != DateTime.MinValue) AgreedAt = Options.AgreedAt;
 
             // 无人值守模式：不建界面，直接执行并写日志，便于脚本/批处理与自测
             if (Options.Quiet)
@@ -120,6 +154,9 @@ namespace BambuGcodeTunerSetup
         public string Root = "";
         public string LogPath = "";
 
+        /// <summary>提权重启时由父进程传入的「用户同意免责声明」时间戳。</summary>
+        public DateTime AgreedAt = DateTime.MinValue;
+
         public static CliOptions Parse(string[] args)
         {
             var o = new CliOptions();
@@ -135,6 +172,16 @@ namespace BambuGcodeTunerSetup
                         break;
                     case "--agreed":
                         o.Agreed = true;
+                        break;
+                    case "--agreed-at":
+                        if (i + 1 < args.Length)
+                        {
+                            DateTime t;
+                            if (DateTime.TryParseExact(args[++i], "yyyy-MM-dd HH:mm:ss",
+                                System.Globalization.CultureInfo.InvariantCulture,
+                                System.Globalization.DateTimeStyles.None, out t))
+                                o.AgreedAt = t;
+                        }
                         break;
                     case "--auto":
                         o.Auto = true;

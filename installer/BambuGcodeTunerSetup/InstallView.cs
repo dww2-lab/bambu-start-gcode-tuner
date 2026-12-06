@@ -503,7 +503,11 @@ namespace BambuGcodeTunerSetup
 
             if (!Core.IsAdmin() && Core.IsUnderProgramFiles(_si.Root))
             {
-                string args = "--elevated --agreed --auto --root \"" + _si.Root + "\" --payload \"" + _pi.Path + "\"";
+                // 同意时间随命令行传给提权子进程，保证 install.ini 里的 agreed_at 是
+                // 用户勾选那一刻，而不是提权重启后的时间
+                string args = "--elevated --agreed --auto --root \"" + _si.Root + "\" --payload \"" + _pi.Path + "\""
+                    + (Program.AgreedAt == DateTime.MinValue ? ""
+                        : " --agreed-at \"" + Program.AgreedAt.ToString("yyyy-MM-dd HH:mm:ss") + "\"");
                 if (RelaunchElevated(args)) return;
                 return;
             }

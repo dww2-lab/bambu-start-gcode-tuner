@@ -630,11 +630,16 @@ namespace BambuGcodeTunerSetup
                 var sb = new StringBuilder();
                 sb.AppendLine("app_version=" + Program.AppVersion);
                 sb.AppendLine("installed_at=" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                sb.AppendLine("agreed_at=" + (Program.AgreedAt == DateTime.MinValue
+                    ? "(无界面同意记录：命令行模式安装)"
+                    : Program.AgreedAt.ToString("yyyy-MM-dd HH:mm:ss")));
+                sb.AppendLine("disclaimer_version=" + Program.DisclaimerVersion);
+                sb.AppendLine("disclaimer_sha256=" + Program.DisclaimerSha256);
                 sb.AppendLine("source_sha256=" + shaPayload);
                 sb.AppendLine("original_sha256=" + shaOrig);
                 sb.AppendLine("original_size=" + sizeOrig);
                 sb.AppendLine("backup_file=" + Path.GetFileName(si.BackupPath));
-                sb.AppendLine("note=本文件由安装程序写入，用于识别安装状态与还原");
+                sb.AppendLine("note=本文件由安装程序写入，用于识别安装状态与还原；agreed_at / disclaimer_* 为免责声明同意记录");
                 File.WriteAllText(si.MarkerPath, sb.ToString(), new UTF8Encoding(false));
                 r.Add("已写入安装记录：" + MarkerName);
             }
