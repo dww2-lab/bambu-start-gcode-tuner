@@ -9,7 +9,7 @@
  #include "QueuePrintContext.hpp"
  #include "SendMultiMachinePage.hpp"
  #include "SendToPrinter.hpp"
-@@ -1064,6 +1066,18 @@ struct Sidebar::priv
+@@ -1064,6 +1066,18 @@
  
      //wxComboBox *                m_comboBox_print_preset;
      wxStaticLine *              m_staticline1;
@@ -20,7 +20,7 @@
 +    ScalableButton* m_gcode_icon{nullptr};
 +    PrintOption*    m_option_gcode_flow{nullptr};
 +    PrintOption*    m_option_gcode_bed{nullptr};
-+    PrintOption*    m_option_gcode_extrude{nullptr};
++    PrintOption*    m_option_gcode_vibe{nullptr};
 +    Label*          m_gcode_hint{nullptr};
 +    void            sync_gcode_tune_ui();
 +    void            apply_gcode_tune_to_preset();
@@ -28,7 +28,7 @@
      StaticBox* m_panel_filament_title;
      wxStaticText* m_staticText_filament_settings;
      ScalableButton *  m_bpButton_add_filament{nullptr};
-@@ -1442,6 +1456,76 @@ void Sidebar::priv::adjust_filament_title_layout()
+@@ -1442,6 +1456,76 @@
  
      m_panel_filament_title->Layout();
  }
@@ -36,14 +36,14 @@
 +// ===== 起始 G-code 直改：把开关状态同步到界面 =====
 +void Sidebar::priv::sync_gcode_tune_ui()
 +{
-+    if (!m_option_gcode_flow || !m_option_gcode_bed || !m_option_gcode_extrude) return;
++    if (!m_option_gcode_flow || !m_option_gcode_bed || !m_option_gcode_vibe) return;
 +    PresetBundle *pb = wxGetApp().preset_bundle;
 +    if (!pb) return;
 +    Preset &preset = pb->printers.get_edited_preset();
 +    if (!preset.config.has("machine_start_gcode")) return;
 +
 +    const auto st = Slic3r::GUI::start_gcode_tuner::state(preset.config.opt_string("machine_start_gcode"));
-+    for (auto *opt : {m_option_gcode_flow, m_option_gcode_bed, m_option_gcode_extrude}) {
++    for (auto *opt : {m_option_gcode_flow, m_option_gcode_bed, m_option_gcode_vibe}) {
 +        auto it = st.find(opt->getParam());
 +        opt->setValue((it == st.end() || it->second) ? "on" : "off");
 +    }
@@ -60,9 +60,9 @@
 +    if (preset.file.empty()) return;
 +
 +    std::map<std::string, bool> want;
-+    want["gcode_flow_cali"]    = m_option_gcode_flow    && m_option_gcode_flow->getValue()    == "on";
-+    want["gcode_bed_leveling"] = m_option_gcode_bed     && m_option_gcode_bed->getValue()     == "on";
-+    want["gcode_extrude_test"] = m_option_gcode_extrude && m_option_gcode_extrude->getValue() == "on";
++    want["gcode_flow_cali"]       = m_option_gcode_flow && m_option_gcode_flow->getValue() == "on";
++    want["gcode_bed_leveling"]    = m_option_gcode_bed  && m_option_gcode_bed->getValue()  == "on";
++    want["gcode_vibration_check"] = m_option_gcode_vibe && m_option_gcode_vibe->getValue() == "on";
 +
 +    const std::string old_g   = preset.config.opt_string("machine_start_gcode");
 +    bool              changed = false;
@@ -105,11 +105,10 @@
  bool Sidebar::priv::is_fila_switch_ready()
  {
      if (!wxGetApp().plater()->is_same_printer_for_connected_and_selected(false)) {
-@@ -4382,6 +4466,95 @@ Sidebar::Sidebar(Plater *parent)
-         scrolled_sizer->Add(p->m_panel_printer_content, 0, wxEXPAND, 0);
+@@ -4383,6 +4467,104 @@
      }
  
-+    {
+     {
 +    // ===== 起始 G-code 直改（自定义扩展）=====================================
 +    // A1 / A1 mini 上「自动热床调平 / 动态流量校准」只是随任务下发的任务参数，
 +    // 固件并不会因此跳过 machine_start_gcode 里的 M622 J1 条件块，那两个开关无效。
@@ -167,19 +166,27 @@
 +        Slic3r::GUI::gcode_ui::tr("Comment out the G29 A1 + M500 block. The mesh stored on the machine is still applied through G29.2 S1.",
 +                                  "注释掉 G29 A1 + M500 区块。机器里已保存的调平网格仍会由 G29.2 S1 生效。"),
 +        gcode_ops, "gcode_bed_leveling");
-+    p->m_option_gcode_extrude = new PrintOption(p->m_gcode_content_wrapper,
-+        Slic3r::GUI::gcode_ui::tr("Purge Line", "校准线"),
-+        Slic3r::GUI::gcode_ui::tr("Comment out the second calibration line pass (E10 / Z-0.7).",
-+                                  "注释掉第二条校准线的挤出段（E10 / Z-0.7）。"),
-+        gcode_ops, "gcode_extrude_test");
-+    for (auto* opt : {p->m_option_gcode_flow, p->m_option_gcode_bed, p->m_option_gcode_extrude}) {
++    p->m_option_gcode_vibe = new PrintOption(p->m_gcode_content_wrapper,
++        Slic3r::GUI::gcode_ui::tr("Startup Vibration Check", "开机震动校准"),
++        Slic3r::GUI::gcode_ui::tr("Comment out the M970/M974 excitation sweep. Removes the loud startup shaking; vibration compensation during printing still uses the last saved calibration.",
++                                  "注释掉 machine_start_gcode 里的 M970/M974 激振扫描。消除开机时的剧烈抖动噪音；打印中的振动补偿仍沿用上次校准结果。"),
++        gcode_ops, "gcode_vibration_check");
++    for (auto* opt : {p->m_option_gcode_flow, p->m_option_gcode_bed, p->m_option_gcode_vibe}) {
 +        gcode_v->Add(opt, 0, wxEXPAND | wxLEFT | wxRIGHT, FromDIP(10));
 +        gcode_v->AddSpacer(FromDIP(2));
 +        opt->Bind(EVT_SWITCH_PRINT_OPTION, [this, opt](wxCommandEvent &e) {
 +            // 关闭「热床调平」是不可逆的物理风险：先让用户确认板面状态，取消则把开关拨回去
-+            // 注意：EVT_SWITCH_PRINT_OPTION 的 GetString 是切换后的新值，所以要拦的是 "off"
++            // 关闭「震动校准」先提示精度影响（挪过机器/调过皮带），取消则把开关拨回去
++            // 注意：EVT_SWITCH_PRINT_OPTION 的 GetString 是切换后的新值（SelectMachine.cpp
++            // 触发处 event.SetString(selected_key)），所以要拦的是 "off"
 +            if (opt == p->m_option_gcode_bed && e.GetString() == wxString("off") &&
 +                !Slic3r::GUI::gcode_ui::confirm_skip_bed_leveling(this)) {
++                opt->restoreValue();
++                e.Skip();
++                return;
++            }
++            if (opt == p->m_option_gcode_vibe && e.GetString() == wxString("off") &&
++                !Slic3r::GUI::gcode_ui::confirm_skip_vibration_check(this)) {
 +                opt->restoreValue();
 +                e.Skip();
 +                return;
@@ -199,10 +206,11 @@
 +    p->sync_gcode_tune_ui();
 +    }
 +
-     {
++    {
      // add filament title
      p->m_panel_filament_title = new StaticBox(p->scrolled, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL | wxBORDER_NONE);
-@@ -6307,6 +6480,7 @@ void Sidebar::update_presets(Preset::Type preset_type)
+     p->m_panel_filament_title->SetBackgroundColor(title_bg);
+@@ -6307,6 +6489,7 @@
      {
          update_all_preset_comboboxes();
          p->show_preset_comboboxes();

@@ -10,7 +10,7 @@
  
  #include "libslic3r/Utils.hpp"
  #include "libslic3r/LocalesUtils.hpp"
-@@ -840,6 +843,59 @@ SelectMachineDialog::SelectMachineDialog(Plater *plater)
+@@ -840,6 +843,59 @@
      option_timelapse->insert_extra_widget(m_timelapse_folder_btn);
  
      auto options_sizer = new wxBoxSizer(wxVERTICAL);
@@ -45,15 +45,15 @@
 +                                      "注释掉 G29 A1 + M500 区块。机器里已保存的调平网格仍会由 G29.2 S1 生效。"),
 +            ops_no_auto, "gcode_bed_leveling");
 +
-+        m_option_gcode_extrude = new PrintOption(m_gcode_tune_panel,
-+            Slic3r::GUI::gcode_ui::tr("Purge Line", "校准线"),
-+            Slic3r::GUI::gcode_ui::tr("Comment out the second calibration line pass (E10 / Z-0.7).",
-+                                      "注释掉第二条校准线的挤出段（E10 / Z-0.7）。"),
-+            ops_no_auto, "gcode_extrude_test");
++        m_option_gcode_vibe = new PrintOption(m_gcode_tune_panel,
++            Slic3r::GUI::gcode_ui::tr("Startup Vibration Check", "开机震动校准"),
++            Slic3r::GUI::gcode_ui::tr("Comment out the M970/M974 excitation sweep. Removes the loud startup shaking; vibration compensation during printing still uses the last saved calibration.",
++                                      "注释掉 machine_start_gcode 里的 M970/M974 激振扫描。消除开机时的剧烈抖动噪音；打印中的振动补偿仍沿用上次校准结果。"),
++            ops_no_auto, "gcode_vibration_check");
 +
 +        tune_grid->Add(m_option_gcode_flow, 0, wxEXPAND);
 +        tune_grid->Add(m_option_gcode_bed, 0, wxEXPAND);
-+        tune_grid->Add(m_option_gcode_extrude, 0, wxEXPAND);
++        tune_grid->Add(m_option_gcode_vibe, 0, wxEXPAND);
 +        tune_v->Add(tune_grid, 0, wxEXPAND);
 +
 +        m_gcode_tune_hint = new Label(m_gcode_tune_panel, wxEmptyString);
@@ -70,7 +70,7 @@
  
      m_sizer_options = new wxGridSizer(0, 2, FromDIP(5), FromDIP(10));
      m_sizer_options->Add(option_timelapse, 0, wxEXPAND);
-@@ -890,6 +946,8 @@ SelectMachineDialog::SelectMachineDialog(Plater *plater)
+@@ -890,6 +946,8 @@
      options_sizer->Add(m_sizer_options, 0, wxEXPAND, 0);
      options_sizer->Add(0, 0, 1, wxTOP, FromDIP(8));
      options_sizer->Add(m_pa_value_panel);
@@ -79,11 +79,11 @@
      options_sizer->Add(0, 0, 1, wxTOP, FromDIP(12));
      options_sizer->Add(m_options_line_panel, 0, wxEXPAND, 0);
  
-@@ -910,6 +968,11 @@ SelectMachineDialog::SelectMachineDialog(Plater *plater)
+@@ -910,6 +968,11 @@
          print_opt->Bind(EVT_SWITCH_PRINT_OPTION, [this](auto& e) { save_option_vals(); e.Skip();});
      }
  
-+    for (auto *gcode_opt : {m_option_gcode_flow, m_option_gcode_bed, m_option_gcode_extrude}) {
++    for (auto *gcode_opt : {m_option_gcode_flow, m_option_gcode_bed, m_option_gcode_vibe}) {
 +        gcode_opt->Bind(EVT_SWITCH_PRINT_OPTION, &SelectMachineDialog::on_gcode_tune_changed, this);
 +    }
 +    sync_gcode_tune_ui();
@@ -91,14 +91,14 @@
      option_auto_bed_level->Hide();
      option_flow_dynamics_cali->Hide();
      option_nozzle_offset_cali_cali->Hide();
-@@ -3554,6 +3617,103 @@ void SelectMachineDialog::save_option_vals(MachineObject *obj) {
+@@ -3554,6 +3617,111 @@
      }
  }
  
 +// ===== 起始 G-code 直改（自定义扩展）=========================================
 +void SelectMachineDialog::sync_gcode_tune_ui()
 +{
-+    if (!m_option_gcode_flow || !m_option_gcode_bed || !m_option_gcode_extrude) return;
++    if (!m_option_gcode_flow || !m_option_gcode_bed || !m_option_gcode_vibe) return;
 +    PresetBundle *pb = wxGetApp().preset_bundle;
 +    if (!pb) return;
 +
@@ -107,7 +107,7 @@
 +
 +    const auto st = Slic3r::GUI::start_gcode_tuner::state(preset.config.opt_string("machine_start_gcode"));
 +    bool       any_shown = false;
-+    for (auto *opt : {m_option_gcode_flow, m_option_gcode_bed, m_option_gcode_extrude}) {
++    for (auto *opt : {m_option_gcode_flow, m_option_gcode_bed, m_option_gcode_vibe}) {
 +        auto it = st.find(opt->getParam());
 +        if (it == st.end()) { opt->Hide(); continue; }
 +        opt->Show();
@@ -125,11 +125,18 @@
 +void SelectMachineDialog::on_gcode_tune_changed(wxCommandEvent &event)
 +{
 +    // 关闭「热床调平」不可逆：先确认板面状态，取消则把开关拨回来
-+    // GetString 是切换后的新值，拦 "off"
++    // 关闭「震动校准」先提示精度影响（挪过机器/调过皮带），取消则把开关拨回来
++    // GetString 是切换后的新值（触发处 event.SetString(selected_key)），拦 "off"
 +    PrintOption *src = dynamic_cast<PrintOption *>(event.GetEventObject());
 +    if (src == m_option_gcode_bed && event.GetString() == wxString("off") &&
 +        !Slic3r::GUI::gcode_ui::confirm_skip_bed_leveling(this)) {
 +        if (m_option_gcode_bed) m_option_gcode_bed->restoreValue();
++        event.Skip();
++        return;
++    }
++    if (src == m_option_gcode_vibe && event.GetString() == wxString("off") &&
++        !Slic3r::GUI::gcode_ui::confirm_skip_vibration_check(this)) {
++        if (m_option_gcode_vibe) m_option_gcode_vibe->restoreValue();
 +        event.Skip();
 +        return;
 +    }
@@ -147,9 +154,9 @@
 +    if (preset.file.empty()) return;
 +
 +    std::map<std::string, bool> want;
-+    want["gcode_flow_cali"]    = m_option_gcode_flow    && m_option_gcode_flow->getValue()    == "on";
-+    want["gcode_bed_leveling"] = m_option_gcode_bed     && m_option_gcode_bed->getValue()     == "on";
-+    want["gcode_extrude_test"] = m_option_gcode_extrude && m_option_gcode_extrude->getValue() == "on";
++    want["gcode_flow_cali"]       = m_option_gcode_flow && m_option_gcode_flow->getValue() == "on";
++    want["gcode_bed_leveling"]    = m_option_gcode_bed  && m_option_gcode_bed->getValue()  == "on";
++    want["gcode_vibration_check"] = m_option_gcode_vibe && m_option_gcode_vibe->getValue() == "on";
 +
 +    const std::string old_g = preset.config.opt_string("machine_start_gcode");
 +    bool              changed = false;

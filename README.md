@@ -1,6 +1,6 @@
 # 起始 G-code 调优器 — Bambu Studio 补丁
 
-给 Bambu Studio 左侧栏加一栏「起始 G-code」，用来**真正**关掉 A1 / A1 mini 的流量校准、热床调平、校准线。
+给 Bambu Studio 左侧栏加一栏「起始 G-code」，用来**真正**关掉 A1 / A1 mini 的流量校准、热床调平，以及**全部机型**开机时那声巨大 "brrrr" 的震动校准激振扫描。
 
 > 非官方项目，不隶属于 Bambu Lab。基于 Bambu Studio 02.09.02.62 源码修改，遵循 AGPL-3.0。
 >
@@ -22,28 +22,32 @@ Bambu Studio 的「发送打印」对话框里有「自动热床调平」「动�
 
 ## 它做了什么
 
-- 左侧栏「打印机」内容下方、「项目耗材列表」上方，新增可折叠分区 **起始 G-code**，三个二段开关（打开 / 关闭）
+- 左侧栏「打印机」内容下方、「项目耗材列表」上方，新增可折叠分区 **起始 G-code**，三个二段开关（打开 / 关闭）：**流量校准 / 热床调平 / 开机震动校准**
 - 「发送打印」对话框里也有一组同款开关
 - 关：把该段 `M622 J1 … M623` 区块逐行前面加 `;`，并在首尾插入 `;@@CAP-OFF <段名>` / `;@@CAP-END <段名>` 两行标记
+- 开机震动校准按**指令行定位**（匹配 `M970` / `M974` 激振扫描行，行首嵌 `;@@CAP-OFF gcode_vibration_check;` 标记）——各机型段落注释标记五花八门（A1 有 start/end、P1 系结尾标记带拼写错误、X1 系重复两次、H2D/P2S/X2D 等新机型没有标记），按指令行匹配反而全机型通用；只注释扫描行本身，移动/归位/换料流程全部保留
 - 开：删掉两行标记，再把区块内每行开头的 `;` 去掉一个 —— 原本是注释的行经历 `;` → `;;` → `;`，所以**可完整还原，幂等**
 - 落盘只替换当前机器预设 JSON 里 `machine_start_gcode` 这一个字符串值，键入顺序、`inherits` / `include` / `instantiation` 等全部逐字节保留；首次改写自动留 `.capbak` 备份
 - 切换后立刻让当前切片结果失效（走 `on_config_change` → `Print::apply`），不用再去点「发送打印」
 - **关闭「热床调平」前弹风险确认框**（侧栏与发送打印对话框两条路径都会拦）：跳过 G29 后机器只复用上一次保存的网格，换板、板面有残料、板没卡到位都可能导致首层失败甚至刮板；确认才会写入，点「否」开关自动拨回
+- **关闭「开机震动校准」前弹提示框**：打印中振动补偿（`M975`）不受影响，仍沿用上次校准参数；但机器被挪动/磕碰/调过皮带后共振特性已变，继续用旧参数振纹会变重
+- **启动时自动恢复**：流量校准、热床调平（及老版本的校准线）每次启动强制回到打开状态；震动校准属于降噪偏好，**尊重你上次的选择**，不会被强制改回
 - 中文界面显示中文，其它语言沿用官方词条
 
 ## 支持的机型
 
 按 02.09.02.62 官方预设实测扫描（判断依据是各机型 `machine_start_gcode` 里有没有对应标记）：
 
-| 机型 | 流量校准 | 热床调平 | 校准线 |
+| 机型 | 流量校准 | 热床调平 | 开机震动校准 |
 |---|---|---|---|
 | Bambu Lab A1 0.4 | ✅ | ✅ | ✅ |
-| Bambu Lab A1 mini 0.4 | ✅ | ✅ | ❌ 无此段 |
-| A2L / P2S / X2D 0.4 | ❌ | ✅ | ❌ |
-| P1P / P1S / P2S 以外 P 系、X1 系、H2 系、H3C、P3C | ❌ | ❌ | ❌ |
+| Bambu Lab A1 mini 0.4 | ✅ | ✅ | ✅ |
+| A2L / P2S / X2D 0.4 | ❌ | ✅ | ✅ |
+| P1P / P1S / P2S 以外 P 系、X1 系、H2 系、H3C、P3C | ❌ | ❌ | ✅ |
 
+- 震动校准对全部 31 个机型预设有效：每个机型的 `machine_start_gcode` 里都有 `M970`/`M974` 激振扫描，且都是连续指令块、周围只有移动/归位指令，按行匹配即可覆盖
 - 作者只在 **A1 0.4 nozzle** 上实测过
-- 标记不存在的机型，点开关不会有任何写入（`apply()` 返回「未改动」直接返回），但**目前侧栏仍会把三个开关都显示出来**，这是已知粗糙点，见 Roadmap
+- 标记不存在的机型，点开关不会有任何写入（`apply()` 返回「未改动」直接返回），但**目前侧栏仍会把开关都显示出来**，这是已知粗糙点，见 Roadmap
 - 官方更新预设版本后，标记可能变化，需要重新适配
 
 ## 安装
@@ -157,9 +161,9 @@ build_win.bat -d C:\deps
 ## Roadmap
 
 - [x] 安装程序：强制阅读免责声明、版本/映像校验、备份与回滚、一键还原
+- [x] 开机震动校准开关（M970/M974 行级定位，全机型通用）
 - [ ] 侧栏按 `state()` 结果隐藏不存在的段
 - [ ] 独立 CLI 工具：不换 DLL，直接改自己账号下的预设 JSON（跨版本可用）
-- [ ] 更多机型的段落标记表（P1S / X1C 的起始 G-code 结构不同，需要单独定位）
 - [ ] 截图与 GIF
 
 ## 目录结构
@@ -187,6 +191,6 @@ DISCLAIMER.md   免责声明与使用条款（使用前必读，安装程序会�
 
 ## English
 
-Unofficial patch for Bambu Studio (≥ 02.09.02.62) that adds a **Start G-code** panel to the left sidebar. On A1 / A1 mini the "Auto bed leveling" / "Dynamic flow calibration" checkboxes in the print dialog are no-ops: the firmware still runs the `M622 J1` blocks inside the machine preset's `machine_start_gcode`. This patch lets you comment those blocks out (and restore them losslessly) from the UI, editing only the `machine_start_gcode` string of the current machine preset. Turning **bed leveling off** shows a risk-confirmation dialog first (both the sidebar and the send-to-print dialog paths) — skipping G29 means the printer only reuses the last saved mesh, and a different/dirty/unseated plate can fail the first layer or scratch it.
+Unofficial patch for Bambu Studio (≥ 02.09.02.62) that adds a **Start G-code** panel to the left sidebar with three toggle switches: **Flow Calibration**, **Bed Leveling** and **Startup Vibration Check**. On A1 / A1 mini the "Auto bed leveling" / "Dynamic flow calibration" checkboxes in the print dialog are no-ops: the firmware still runs the `M622 J1` blocks inside the machine preset's `machine_start_gcode`. This patch lets you comment those blocks out (and restore them losslessly) from the UI, editing only the `machine_start_gcode` string of the current machine preset. The **Startup Vibration Check** switch targets the `M970`/`M974` excitation sweep — the loud "brrrr" shake before every print — via line-level matching that works on **all 31 machine presets**; vibration compensation during printing (`M975`) is untouched and still uses the last saved calibration. Turning **bed leveling off** shows a risk-confirmation dialog first, and disabling the vibration check shows a notice about degraded print quality if the printer was recently moved or belts re-tensioned.
 
 Source patches only, AGPL-3.0, no official binaries bundled. Tested on Windows with A1 0.4 nozzle. Build instructions in [docs/build-windows.md](docs/build-windows.md).

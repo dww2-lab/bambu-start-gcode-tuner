@@ -1,6 +1,6 @@
 --- a/src/slic3r/GUI/SelectMachine.hpp
 +++ b/src/slic3r/GUI/SelectMachine.hpp
-@@ -347,6 +347,13 @@ private:
+@@ -347,6 +347,13 @@
      std::unordered_map<string, PrintOption*> m_checkbox_list;
      std::list<PrintOption*>                  m_checkbox_list_order;
  
@@ -9,12 +9,12 @@
 +    Label*                              m_gcode_tune_hint{ nullptr };
 +    PrintOption*                        m_option_gcode_flow{ nullptr };
 +    PrintOption*                        m_option_gcode_bed{ nullptr };
-+    PrintOption*                        m_option_gcode_extrude{ nullptr };
++    PrintOption*                        m_option_gcode_vibe{ nullptr };
 +
      std::shared_ptr<int>                m_token = std::make_shared<int>(0);
      std::vector<MachineObject*>         m_list;
      std::vector<FilamentInfo>           m_filaments;
-@@ -689,6 +696,11 @@ private:
+@@ -689,6 +696,11 @@
      bool use_timelapse_memory_logic() const;
      void check_tpu_aero_flow_cali(MachineObject* obj);
  

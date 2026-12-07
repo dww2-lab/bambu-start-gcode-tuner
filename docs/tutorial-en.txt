@@ -8,19 +8,27 @@ License: AGPL-3.0 - Third-party unofficial tool, not affiliated with Bambu Lab i
 1. What This Is
 
 This tool adds a collapsible "Start G-code" section to the Bambu Studio
-(>= 02.09.02.62) sidebar, letting you actually disable the "Flow
-Calibration", "Auto Bed Leveling" and "Calibration Line" routines on the
-A1 / A1 mini - the corresponding checkboxes in the official print dialog
-do not take effect on the A1: the machine still runs the calibration
-blocks inside the machine preset's machine_start_gcode.
+(>= 02.09.02.62) sidebar with three switches:
+- "Flow Calibration" / "Bed Leveling": the corresponding checkboxes in the
+  official print dialog do not take effect on the A1 / A1 mini - the
+  machine still runs the calibration blocks inside the machine preset's
+  machine_start_gcode. This tool comments those blocks out for real and
+  saves you those minutes.
+- "Startup Vibration Check": the loud "brrrr" shake before every print
+  comes from the M970/M974 excitation sweep (present on ALL models) and
+  Bambu Studio offers no switch to turn it off. This tool comments out
+  only those sweep lines - homing, material switch and every other step
+  stay intact, and vibration compensation during printing (M975) is
+  untouched and still uses the last saved calibration.
 
-How it works: those G-code sections are commented out line by line with
+How it works: the G-code sections are commented out line by line with
 markers, and can be fully restored at any time. Only one string in the
 machine preset is changed; the original DLL and preset are backed up
 automatically before any modification.
 
-Supported printers: A1, A1 mini (0.4 nozzle). On other models the markers
-do not exist and the switches will not write anything.
+Supported printers: Flow Calibration / Bed Leveling switches appear only
+on models that contain those blocks (A1, A1 mini); the Startup Vibration
+Check switch works on all models.
 Tested by the author only on Windows 11 + Bambu Studio 02.09.02.62 + A1 0.4.
 
 ======================================================
@@ -52,6 +60,13 @@ Tested by the author only on Windows 11 + Bambu Studio 02.09.02.62 + A1 0.4.
    changed, has residue, is not seated properly, or the Z axis was
    touched, the first layer may fail or even scrape the plate. The
    software shows a risk-confirmation dialog once before writing.
+
+4. Disabling "Startup Vibration Check" is usually harmless: vibration
+   compensation during printing stays on and keeps using the last saved
+   parameters. But if the printer was recently moved, bumped, or had its
+   belt tension changed, resonance has changed and ringing may get
+   heavier with the old parameters. A notice dialog pops up before
+   writing.
 
 ======================================================
 
@@ -90,12 +105,14 @@ Step 5: If Bambu Studio is running, the program asks whether to end the
 1. Start Bambu Studio. In the left sidebar, below the printer contents
    and above the project filament list, a collapsible "Start G-code"
    section appears with three switches (Flow Calibration / Bed Leveling /
-   Purge Line). The "Send Print" dialog has the same switches.
+   Startup Vibration Check). The "Send Print" dialog has the same
+   switches. Switches for blocks a model does not have are hidden
+   automatically.
 
 2. Switch to "Off" = the corresponding G-code section is commented out;
    switch back to "On" = fully restored. Disabling "Bed Leveling" pops a
-   risk-confirmation dialog; clicking "No" switches it back
-   automatically.
+   risk-confirmation dialog and disabling "Startup Vibration Check" pops
+   a notice dialog; clicking "No" switches it back automatically.
 
 3. The current slicer result is invalidated immediately after a switch;
    reslice to apply.

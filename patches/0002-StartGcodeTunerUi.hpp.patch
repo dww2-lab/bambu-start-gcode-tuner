@@ -1,7 +1,7 @@
 new file mode 100644
 --- /dev/null
 +++ b/src/slic3r/GUI/StartGcodeTunerUi.hpp
-@@ -0,0 +1,82 @@
+@@ -0,0 +1,122 @@
 +#ifndef slic3r_GUI_StartGcodeTunerUi_hpp_
 +#define slic3r_GUI_StartGcodeTunerUi_hpp_
 +
@@ -76,6 +76,46 @@ new file mode 100644
 +    wxMessageDialog dlg(parent, msg,
 +                        tr("Risk notice: skipping bed leveling", "风险提示：跳过自动热床调平"),
 +                        wxICON_WARNING | wxYES_NO | wxNO_DEFAULT);
++    return dlg.ShowModal() == wxID_YES;
++}
++
++// ---------------------------------------------------------------------------
++// 关闭「开机震动校准」前的确认框
++//
++// 被注释的是 M970/M974 激振扫描（开机那声巨大 "brrrr" 的来源），M975 打印中
++// 振动补偿保持不变，多数情况只是省一段噪音。但如果机器最近被挪动过、磕碰过
++// 或皮带张力变过，共振特性已经改变，继续用旧参数会让振纹变重、角上出现波纹。
++// 所以关之前问一次。
++// ---------------------------------------------------------------------------
++inline bool confirm_skip_vibration_check(wxWindow *parent)
++{
++    const wxString msg = tr(
++        "This will comment out the M970/M974 vibration sweep in machine_start_gcode,\n"
++        "so the printer skips the loud shaking test before each print.\n"
++        "\n"
++        "Vibration compensation during printing stays enabled and uses the values\n"
++        "saved from the last check. Print quality may degrade if recently:\n"
++        "\n"
++        "  - the printer was moved, bumped or relocated\n"
++        "  - the belts were re-tensioned\n"
++        "  - the printer has never run a full calibration\n"
++        "\n"
++        "Disable the startup vibration check anyway?",
++        "将要注释掉 machine_start_gcode 里的 M970/M974 激振扫描，\n"
++        "每次打印前不再做那段剧烈抖动的振动测试。\n"
++        "\n"
++        "打印过程中的振动补偿仍然开启，沿用上一次校准保存的参数。\n"
++        "如果最近出现过以下情况，打印质量可能变差（振纹变重）：\n"
++        "\n"
++        "  · 移动过、磕碰过或搬迁过打印机\n"
++        "  · 重新调过皮带张力\n"
++        "  · 打印机从未做过完整校准\n"
++        "\n"
++        "确定要关闭开机震动校准吗？");
++
++    wxMessageDialog dlg(parent, msg,
++                        tr("Notice: skipping startup vibration check", "提示：跳过开机震动校准"),
++                        wxICON_INFORMATION | wxYES_NO | wxNO_DEFAULT);
 +    return dlg.ShowModal() == wxID_YES;
 +}
 +

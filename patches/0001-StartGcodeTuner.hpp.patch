@@ -1,7 +1,7 @@
 new file mode 100644
 --- /dev/null
 +++ b/src/slic3r/GUI/StartGcodeTuner.hpp
-@@ -0,0 +1,470 @@
+@@ -0,0 +1,528 @@
 +#ifndef slic3r_GUI_StartGcodeTuner_hpp_
 +#define slic3r_GUI_StartGcodeTuner_hpp_
 +
@@ -35,15 +35,30 @@ new file mode 100644
 +struct Segment
 +{
 +    std::string              key;
-+    std::vector<std::string> markers; // 全部命中才认定为该段
++    std::vector<std::string> markers;    // 块级定位：M622 块内全部命中才认定为该段
++    bool                     force_on = true;  // 启动时是否强制恢复为打开
++    bool                     line_based = false;    // 行级定位：直接匹配指令行，不依赖 M622 / 注释标记
++    std::vector<std::string> line_prefixes;   // line_based 时的目标指令前缀
 +};
 +
++// 注意 markers 为空时绝不能走块级定位（否则空 marker 会命中所有 M622 块），
++// 所以 locate() / state() 里都会先检查 line_based。
 +inline const std::vector<Segment>& segments()
 +{
 +    static const std::vector<Segment> s = {
 +        {"gcode_flow_cali",     {"M983 F", "M984"}},
 +        {"gcode_bed_leveling",  {"G29 A1 X", "M500 ; save cali data"}},
++        // 校准线开关已从 UI 移除；segment 保留是为了让老版本注释掉的用户在升级后
++        // 被启动强制恢复逻辑自动还原。
 +        {"gcode_extrude_test",  {"G1 X108.000 Y1.000"}},
++        // 开机震动校准：打印前的 M970/M974 激振扫描是那声巨大 "brrrr" 的来源。
++        // 各机型段落标记五花八门（A1 有 start/end、P1 系结尾标记带拼写错误、
++        // X1 系标记重复两次、H2D/P2S/X2D 等新机型干脆没有标记），而全部 31 个
++        // 机型模板里的 M970/M974 行都是连续的扫描指令、周围只有 M400/M975/移动
++        // 指令，因此按指令行定位最稳、全机型通用。只注释这几行，移动/归位/换料
++        // 流程全部保留。M975（打印中振动补偿）不动——它不发声，关掉反而影响
++        // 打印质量。force_on=false：关它是降噪偏好，尊重用户的选择，不强制恢复。
++        {"gcode_vibration_check", {}, false, true, {"M970", "M974"}},
 +    };
 +    return s;
 +}
@@ -113,12 +128,24 @@ new file mode 100644
 +    return out;
 +}
 +
-+// 返回 {key -> (start, end)}，行号闭区间
++// ---- 行级定位（震动校准用）------------------------------------------------
++// 行级段没有 markers，locate() 必须跳过；它的存在性判断走下面的行扫描。
++inline bool is_target_command_line(const std::string& l, const Segment& seg)
++{
++    const std::string t = trim(l);
++    if (t.empty() || t[0] == ';') return false; // 已注释（无论手动还是我们标过）不算目标
++    for (const auto& p : seg.line_prefixes)
++        if (starts_with(t, p)) return true;
++    return false;
++}
++
++// 返回 {key -> (start, end)}，行号闭区间。行级段不进这个表。
 +inline std::map<std::string, std::pair<int, int>> locate(const std::vector<std::string>& lines)
 +{
 +    std::map<std::string, std::pair<int, int>> out;
 +    const auto                                 blocks = find_m622_blocks(lines);
 +    for (const auto& seg : segments()) {
++        if (seg.line_based) continue; // 行级段不走 M622 块定位（空 markers 会误命中所有块）
 +        for (const auto& b : blocks) {
 +            std::string body;
 +            for (int i = b.first; i <= b.second; ++i) body += lines[i] + "\n";
@@ -136,17 +163,28 @@ new file mode 100644
 +
 +inline std::string off_marker(const std::string& key) { return ";@@CAP-OFF " + key; }
 +inline std::string end_marker(const std::string& key) { return ";@@CAP-END " + key; }
++// 行级段的关闭标记直接嵌在行首：;@@CAP-OFF <key>;M974 ...
++inline std::string off_line_prefix(const std::string& key) { return ";@@CAP-OFF " + key + ";"; }
 +
-+// 判断三个段的状态。true=代码在（开），false=已被注释（关），不存在则不出现在 map 里
++// 判断各段的状态。true=代码在（开），false=已被注释（关），不存在则不出现在 map 里
 +inline std::map<std::string, bool> state(const std::string& gcode)
 +{
 +    const auto lines = split_lines(gcode);
 +    std::map<std::string, bool> out;
 +    for (const auto& seg : segments()) {
 +        bool has_off = false;
-+        for (const auto& l : lines)
-+            if (trim(l) == off_marker(seg.key)) { has_off = true; break; }
-+        if (has_off) out[seg.key] = false;
++        for (const auto& l : lines) {
++            const std::string t = trim(l);
++            const bool is_off = seg.line_based ? starts_with(t, off_line_prefix(seg.key))
++                                               : (t == off_marker(seg.key));
++            if (is_off) { has_off = true; break; }
++        }
++        if (has_off) { out[seg.key] = false; continue; }
++        if (seg.line_based) {
++            for (const auto& l : lines) {
++                if (is_target_command_line(l, seg)) { out[seg.key] = true; break; }
++            }
++        }
 +    }
 +    const auto pos = locate(lines);
 +    for (const auto& seg : segments()) {
@@ -159,6 +197,26 @@ new file mode 100644
 +// 只处理一段，返回是否发生改动
 +inline bool set_one(std::vector<std::string>& lines, const Segment& seg, bool enable, bool& changed)
 +{
++    // ---- 行级段：逐行加/去前缀，不动周围的移动、归位、换料流程 ----
++    if (seg.line_based) {
++        const std::string prefix = off_line_prefix(seg.key);
++        if (!enable) {
++            bool any = false;
++            for (auto& l : lines) {
++                if (is_target_command_line(l, seg)) { l = prefix + l; any = true; }
++            }
++            if (any) changed = true;
++            return true;
++        }
++        bool any = false;
++        for (auto& l : lines) {
++            const size_t p = l.find(prefix);
++            if (p != std::string::npos) { l.erase(p, prefix.size()); any = true; }
++        }
++        if (any) changed = true;
++        return true;
++    }
++
 +    int off_at = -1, end_at = -1;
 +    for (int i = 0; i < (int) lines.size(); ++i) {
 +        const std::string t = trim(lines[i]);

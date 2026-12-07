@@ -184,7 +184,7 @@ This section lists specific consequences that using this project may cause. This
 
 5.5.2 Disabling bed leveling may cause poor first-layer adhesion, warping, detachment from the plate, and uneven bottoms.
 
-5.5.3 Disabling the purge line removes one early verification pass, making anomalies harder to detect early in the print, at the cost of more wasted time and material.
+5.5.3 Disabling the startup vibration check skips the excitation sweep before each print; the machine keeps using the vibration compensation parameters saved from the last calibration. If the printer was recently moved, bumped, or had its belt tension changed, the resonance characteristics have changed, which may cause heavier ringing (surface ripples) and worse corner quality; on a machine that has never run a full calibration, disabling this item means vibration compensation data is permanently missing.
 
 5.5.4 These quality changes may cause functional parts to fail (load-bearing parts breaking, seals leaking, assemblies not fitting), which may trigger downstream losses (see 5.10).
 
@@ -305,15 +305,15 @@ You expressly agree that the maintainer cannot foresee all of your usage scenari
 6. Concrete Technical Consequences of the Modifications
 ----------------------------------------------------
 
-This section explains what each of the three switches and the DLL replacement actually do, so you can decide whether to accept them.
+This section explains what each switch and the DLL replacement actually do, so you can decide whether to accept them.
 
 6.1 Disabling "Flow Calibration": the automatic K-value measurement via M983 / M984 no longer runs. Printing uses the flow coefficient already saved on the machine, or the result from the previous spool. When switching filament — especially third-party filament — flow deviation may be significant.
 
 6.2 Disabling "Bed Leveling": the re-measurement via G29 A1 ... M500 no longer runs. The subsequent G29.2 S1 still loads the previously saved mesh, so this is not "blind printing without leveling" — but the mesh may not match the actual current surface. See risk 5.1.1.
 
-6.3 Disabling "Purge Line": the second calibration line (G1 X108.000 Y1.000 block) is skipped, reducing first-layer verification information.
+6.3 Disabling "Startup Vibration Check": only the M970 / M974 excitation sweep lines are commented out (the source of the loud shaking before each print); M975 is not touched — vibration compensation during printing stays enabled and uses the parameters saved from the last calibration. Consequences: see 5.5.3.
 
-6.4 Skipped sections are only commented out, not deleted. Section boundaries are marked with ;@@CAP-OFF <name> / ;@@CAP-END <name> and restored line-by-line when re-enabled. In theory restoration is lossless, but it cannot be ruled out that in extreme cases the markers are damaged and restoration is incomplete.
+6.4 Skipped sections are only commented out, not deleted. Block-level sections are bounded by ;@@CAP-OFF <name> / ;@@CAP-END <name> markers; the vibration check uses an inline ;@@CAP-OFF gcode_vibration_check; line prefix. Everything is restored line-by-line when re-enabled. In theory restoration is lossless, but it cannot be ruled out that in extreme cases the markers are damaged and restoration is incomplete.
 
 6.5 DLL replacement: the BambuStudio.dll built by this project overwrites the official file. This operation only affects UI and local logic and does not change algorithms outside the slicing engine, but the version must match exactly — otherwise see 5.7.1.
 

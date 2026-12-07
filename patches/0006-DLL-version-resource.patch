@@ -1,7 +1,6 @@
-diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -125,6 +125,8 @@ endif()
+@@ -125,6 +125,8 @@
  # Create a slic3r executable
  # Process manifests for various platforms.
  configure_file(${CMAKE_CURRENT_SOURCE_DIR}/platform/msw/BambuStudio.rc.in ${CMAKE_CURRENT_BINARY_DIR}/BambuStudio.rc @ONLY)
@@ -10,7 +9,7 @@ diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
  configure_file(${CMAKE_CURRENT_SOURCE_DIR}/platform/msw/BambuStudio.manifest.in ${CMAKE_CURRENT_BINARY_DIR}/BambuStudio.manifest @ONLY)
  configure_file(${CMAKE_CURRENT_SOURCE_DIR}/platform/osx/Info.plist.in ${CMAKE_CURRENT_BINARY_DIR}/Info.plist @ONLY)
  if (APPLE)
-@@ -137,7 +139,7 @@ if (APPLE)
+@@ -137,7 +139,7 @@
      endforeach()
  endif()
  if (WIN32)
@@ -19,7 +18,6 @@ diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
  else ()
      add_executable(BambuStudio BambuStudio.cpp BambuStudio.hpp CLIUtils.cpp CLIUtils.hpp)
  endif ()
-diff --git a/src/platform/msw/BambuStudioDll.rc.in b/src/platform/msw/BambuStudioDll.rc.in
 new file mode 100644
 --- /dev/null
 +++ b/src/platform/msw/BambuStudioDll.rc.in
