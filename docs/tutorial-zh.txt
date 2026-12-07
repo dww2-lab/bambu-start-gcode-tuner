@@ -23,9 +23,14 @@
 二、安装前必须知道的三件事
 
 1. 需要一份与本机 Bambu Studio 版本一致的 BambuStudio.dll。
-   本压缩包不含 DLL（分发修改过的商业软件二进制有额外风险）。
-   你需要自己按项目主页 docs/build-windows.md 的步骤编译，
-   或从你完全信任、且和你使用相同版本的人那里获得。
+   本压缩包不含 DLL，两种获取方式：
+   a) 到项目 Releases 页下载与你的 Studio 版本一致的 DLL 发行包
+      （内含 BambuStudio.dll 与同名 .tunerinfo 校验清单，两个文件
+      一起放进安装器目录或 payload 文件夹即可，安装器会自动核对
+      版本与哈希）：
+      https://github.com/dww2-lab/bambu-start-gcode-tuner/releases
+   b) Releases 页没有你的版本时，按项目主页 docs/build-windows.md
+      自己编译，或从你完全信任、且和你使用相同版本的人那里获得。
    版本不一致的 DLL 会被安装程序硬性阻断，不会装进去。
 
 2. 第一次运行可能弹出「Windows 已保护你的电脑」。
@@ -41,8 +46,10 @@
 
 三、安装步骤
 
-第 1 步：把编译好的 BambuStudio.dll 放到本文件夹（与
-        BambuGcodeTunerSetup.exe 同目录），或放入 payload 文件夹。
+第 1 步：获取与本机 Studio 版本一致的 BambuStudio.dll（见第二节第 1 条：
+        Releases 页下载，或自行编译），把 DLL 和它的 .tunerinfo 清单
+        放到本文件夹（与 BambuGcodeTunerSetup.exe 同目录），或放入
+        payload 文件夹。安装器启动时会自动探测同目录下的 DLL。
 
 第 2 步：双击 BambuGcodeTunerSetup.exe
         （若弹出 SmartScreen 警告，按上面第二节第 2 条处理）。
