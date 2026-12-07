@@ -202,7 +202,7 @@ namespace BambuGcodeTunerSetup
             var panel = new TableLayoutPanel
             {
                 ColumnCount = 2,
-                RowCount = 3,
+                RowCount = 4,
                 AutoSize = true,
                 Dock = DockStyle.Top,
                 BackColor = Ui.Card
@@ -212,10 +212,37 @@ namespace BambuGcodeTunerSetup
             panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
             var head = Ui.MakeLabel("2. 选择要安装的 BambuStudio.dll", Ui.F3, Ui.Text);
             panel.Controls.Add(head, 0, 0);
             panel.SetColumnSpan(head, 2);
+
+            // 提示 DLL 的正规获取渠道：本项目仓库 Releases 页（与 Studio 版本一致 + 带 .tunerinfo 校验清单）
+            const string RepoUrl        = "https://github.com/dww2-lab/bambu-start-gcode-tuner/releases";
+            const string RepoUrlDisplay = "github.com/dww2-lab/bambu-start-gcode-tuner/releases";
+            string hintPrefix = "还没有 BambuStudio.dll？请到本项目仓库的 Releases 页下载与你 Studio 版本一致的 DLL 发行包\r\n" +
+                                "（DLL 与 .tunerinfo 校验清单一并放入即可，安装器会自动核对版本与哈希）：\r\n";
+            var hint = new LinkLabel
+            {
+                Text = hintPrefix + RepoUrlDisplay,
+                Font = Ui.Body,
+                ForeColor = Ui.Dim,
+                LinkColor = Ui.Accent,
+                ActiveLinkColor = Ui.AccentDark,
+                LinkBehavior = LinkBehavior.HoverUnderline,
+                AutoSize = true,
+                MaximumSize = new Size(760, 0),
+                Margin = new Padding(0, 4, 0, 0),
+                BackColor = Ui.Card
+            };
+            hint.LinkArea = new LinkArea(hintPrefix.Length, RepoUrlDisplay.Length);
+            hint.LinkClicked += delegate
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(RepoUrl) { UseShellExecute = true });
+            };
+            panel.Controls.Add(hint, 0, 1);
+            panel.SetColumnSpan(hint, 2);
 
             _payloadBox = new TextBox { Font = Ui.Body, BorderStyle = BorderStyle.FixedSingle, ReadOnly = true };
             _bBrowsePayload = Ui.Secondary("浏览…", 76);
@@ -238,12 +265,12 @@ namespace BambuGcodeTunerSetup
 
             var rowPanel = PathRow(_payloadBox, _bBrowsePayload);
 
-            AddRow(panel, 1, "DLL 文件", rowPanel);
+            AddRow(panel, 2, "DLL 文件", rowPanel);
 
             _checkLabel = Ui.MakeLabel("", Ui.Body, Ui.Dim);
             _checkLabel.MaximumSize = new Size(760, 0);
             _checkLabel.Margin = new Padding(0, 8, 0, 0);
-            panel.Controls.Add(_checkLabel, 0, 2);
+            panel.Controls.Add(_checkLabel, 0, 3);
             panel.SetColumnSpan(_checkLabel, 2);
 
             card.Controls.Add(panel);
