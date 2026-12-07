@@ -125,8 +125,9 @@
 +void SelectMachineDialog::on_gcode_tune_changed(wxCommandEvent &event)
 +{
 +    // 关闭「热床调平」不可逆：先确认板面状态，取消则把开关拨回来
++    // GetString 是切换后的新值，拦 "off"
 +    PrintOption *src = dynamic_cast<PrintOption *>(event.GetEventObject());
-+    if (src == m_option_gcode_bed && event.GetString() == wxString("on") &&
++    if (src == m_option_gcode_bed && event.GetString() == wxString("off") &&
 +        !Slic3r::GUI::gcode_ui::confirm_skip_bed_leveling(this)) {
 +        if (m_option_gcode_bed) m_option_gcode_bed->restoreValue();
 +        event.Skip();

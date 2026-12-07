@@ -177,7 +177,8 @@
 +        gcode_v->AddSpacer(FromDIP(2));
 +        opt->Bind(EVT_SWITCH_PRINT_OPTION, [this, opt](wxCommandEvent &e) {
 +            // 关闭「热床调平」是不可逆的物理风险：先让用户确认板面状态，取消则把开关拨回去
-+            if (opt == p->m_option_gcode_bed && e.GetString() == wxString("on") &&
++            // 注意：EVT_SWITCH_PRINT_OPTION 的 GetString 是切换后的新值，所以要拦的是 "off"
++            if (opt == p->m_option_gcode_bed && e.GetString() == wxString("off") &&
 +                !Slic3r::GUI::gcode_ui::confirm_skip_bed_leveling(this)) {
 +                opt->restoreValue();
 +                e.Skip();
