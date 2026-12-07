@@ -560,7 +560,7 @@ namespace BambuGcodeTunerSetup
                     return Core.Install(si, pi, killRunning, SafeLog);
                 });
 
-                Finish(res);
+                Finish(res, false);
             }
             catch (Exception ex)
             {
@@ -579,7 +579,7 @@ namespace BambuGcodeTunerSetup
             try
             {
                 var res = await Task.Run(delegate { return Core.Restore(si, SafeLog); });
-                Finish(res);
+                Finish(res, true);
             }
             catch (Exception ex)
             {
@@ -590,7 +590,7 @@ namespace BambuGcodeTunerSetup
             }
         }
 
-        private void Finish(OpResult res)
+        private void Finish(OpResult res, bool isRestore)
         {
             SetBusy(false);
             Reload();
@@ -605,10 +605,20 @@ namespace BambuGcodeTunerSetup
             {
                 _status.Text = "完成：" + res.Message;
                 _status.ForeColor = Ui.Ok;
+                string next;
+                if (isRestore)
+                {
+                    // 还原成功：官方 DLL 没有调参功能，文案必须与安装场景区分开
+                    next = "已恢复为官方原版 BambuStudio.dll，启动 Bambu Studio 应与官方一致（侧栏没有「起始 G-code」分区）。\r\n" +
+                           "调参器写入的起始 G-code 开关状态不受影响；备份文件已保留，如需再次使用调参功能，重新运行本安装器即可。";
+                }
+                else
+                {
+                    next = "下一步：启动 Bambu Studio，在左侧栏「打印机」与「项目耗材列表」之间应看到「起始 G-code」分区。\r\n" +
+                           "首次修改后请重新切片；建议先用小件试打，确认首层正常。";
+                }
                 MessageBox.Show(this,
-                    res.Message + "。\r\n\r\n" +
-                    "下一步：启动 Bambu Studio，在左侧栏「打印机」与「项目耗材列表」之间应看到「起始 G-code」分区。\r\n" +
-                    "首次修改后请重新切片；建议先用小件试打，确认首层正常。",
+                    res.Message + "。\r\n\r\n" + next,
                     "完成", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             else
