@@ -34,19 +34,19 @@
 +        auto *tune_grid = new wxGridSizer(0, 2, FromDIP(5), FromDIP(10));
 +
 +        m_option_gcode_flow = new PrintOption(m_gcode_tune_panel,
-+            Slic3r::GUI::gcode_ui::tr("Flow cali code", "流量校准"),
++            Slic3r::GUI::gcode_ui::tr("Flow Calibration", "流量校准"),
 +            Slic3r::GUI::gcode_ui::tr("Comment out the M983/M984 block in machine_start_gcode.\nSaves about 3-5 minutes on A1 / A1 mini.",
 +                                      "注释掉 machine_start_gcode 里的 M983 / M984 区块。\nA1 / A1 mini 上大约省 3-5 分钟。"),
 +            ops_no_auto, "gcode_flow_cali");
 +
 +        m_option_gcode_bed = new PrintOption(m_gcode_tune_panel,
-+            Slic3r::GUI::gcode_ui::tr("Bed level code", "热床调平"),
++            Slic3r::GUI::gcode_ui::tr("Bed Leveling", "热床调平"),
 +            Slic3r::GUI::gcode_ui::tr("Comment out the G29 A1 + M500 block. The mesh stored on the machine is still applied through G29.2 S1.",
 +                                      "注释掉 G29 A1 + M500 区块。机器里已保存的调平网格仍会由 G29.2 S1 生效。"),
 +            ops_no_auto, "gcode_bed_leveling");
 +
 +        m_option_gcode_extrude = new PrintOption(m_gcode_tune_panel,
-+            Slic3r::GUI::gcode_ui::tr("Cali line code", "校准线"),
++            Slic3r::GUI::gcode_ui::tr("Purge Line", "校准线"),
 +            Slic3r::GUI::gcode_ui::tr("Comment out the second calibration line pass (E10 / Z-0.7).",
 +                                      "注释掉第二条校准线的挤出段（E10 / Z-0.7）。"),
 +            ops_no_auto, "gcode_extrude_test");

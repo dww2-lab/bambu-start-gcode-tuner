@@ -1,0 +1,150 @@
+Start G-code Tuner (Bambu G-code Tuner) - User Guide
+Version: v1.0.0-alpha
+Project home: https://github.com/dww2-lab/bambu-start-gcode-tuner
+License: AGPL-3.0 - Third-party unofficial tool, not affiliated with Bambu Lab in any way
+
+======================================================
+
+1. What This Is
+
+This tool adds a collapsible "Start G-code" section to the Bambu Studio
+(>= 02.09.02.62) sidebar, letting you actually disable the "Flow
+Calibration", "Auto Bed Leveling" and "Calibration Line" routines on the
+A1 / A1 mini - the corresponding checkboxes in the official print dialog
+do not take effect on the A1: the machine still runs the calibration
+blocks inside the machine preset's machine_start_gcode.
+
+How it works: those G-code sections are commented out line by line with
+markers, and can be fully restored at any time. Only one string in the
+machine preset is changed; the original DLL and preset are backed up
+automatically before any modification.
+
+Supported printers: A1, A1 mini (0.4 nozzle). On other models the markers
+do not exist and the switches will not write anything.
+Tested by the author only on Windows 11 + Bambu Studio 02.09.02.62 + A1 0.4.
+
+======================================================
+
+2. Three Things to Know Before Installing
+
+1. You need a BambuStudio.dll matching your installed Bambu Studio version.
+   This zip does not include the DLL. Two ways to get one:
+   a) Download the DLL release matching your Studio version from the
+      project's Releases page (it contains BambuStudio.dll and a matching
+      .tunerinfo manifest; put both files into the installer folder or the
+      payload folder - the installer verifies version and hash
+      automatically):
+      https://github.com/dww2-lab/bambu-start-gcode-tuner/releases
+   b) If your version is not listed, build it yourself per
+      docs/build-windows.md on the project page, or obtain it from someone
+      you fully trust who uses the same version.
+   A mismatched DLL is hard-blocked by the installer and will not be
+   installed.
+
+2. On first launch Windows may show "Windows protected your PC".
+   This is because the exe is not code-signed (signing certificates cost
+   money) - it is not a virus. Click "More info" -> "Run anyway".
+   Antivirus software may flag it; add a trust rule or temporarily disable
+   it.
+
+3. Disabling "Bed Leveling" carries real risk: after skipping G29 the
+   machine only reuses the last saved mesh. If the build plate was
+   changed, has residue, is not seated properly, or the Z axis was
+   touched, the first layer may fail or even scrape the plate. The
+   software shows a risk-confirmation dialog once before writing.
+
+======================================================
+
+3. Installation Steps
+
+Step 1: Obtain a BambuStudio.dll matching your Studio version (see 2.1:
+        download from Releases or build it yourself), and put the DLL and
+        its .tunerinfo manifest into this folder (next to
+        BambuGcodeTunerSetup.exe) or into the payload folder. The
+        installer auto-detects the DLL next to the exe on startup.
+
+Step 2: Double-click BambuGcodeTunerSetup.exe
+        (if SmartScreen appears, handle it per 2.2 above).
+
+Step 3: Read the disclaimer in full - you must scroll to the last line
+        before the checkbox unlocks; check it and click "Agree and
+        Continue". The full disclaimer is embedded in the exe and matches
+        DISCLAIMER.md on the project page.
+
+Step 4: The installer auto-detects the Bambu Studio install directory and
+        version. If the path is wrong, click "Browse..." and select the
+        folder containing BambuStudio.dll. Confirm the "Current DLL" row
+        shows your file and the checklist has no red block items, then
+        click "Install".
+
+Step 5: If Bambu Studio is running, the program asks whether to end the
+        process (unsaved projects will be lost; better to exit it
+        yourself first). Installing into C:\Program Files requires admin
+        authorization - click "Yes". The whole process takes 1-2 seconds;
+        on success it reports that the install record was written.
+
+======================================================
+
+4. Using It
+
+1. Start Bambu Studio. In the left sidebar, below the printer contents
+   and above the project filament list, a collapsible "Start G-code"
+   section appears with three switches (Flow Calibration / Bed Leveling /
+   Purge Line). The "Send Print" dialog has the same switches.
+
+2. Switch to "Off" = the corresponding G-code section is commented out;
+   switch back to "On" = fully restored. Disabling "Bed Leveling" pops a
+   risk-confirmation dialog; clicking "No" switches it back
+   automatically.
+
+3. The current slicer result is invalidated immediately after a switch;
+   reslice to apply.
+
+4. Test with a small print first and confirm the first layer is good
+   before running real jobs.
+
+======================================================
+
+5. How to Restore
+
+- Open the installer -> click "Restore official DLL". The
+  BambuStudio.dll.official.bak created automatically in the install
+  directory is the original backup from the first install; after
+  restoring, the application is identical to the official build.
+- Command line: BambuGcodeTunerSetup.exe --quiet --restore
+- Last resort: reinstall the official software.
+
+======================================================
+
+6. FAQ
+
+Q: Double-clicking does nothing / complains about .NET?
+A: This tool requires Windows 10 1803 or later, or Windows 11 (the
+   required runtime ships with the OS). Older systems are not supported.
+
+Q: Blocked with "version mismatch"?
+A: Your DLL does not match the installed Bambu Studio version. Get a
+   matching DLL, or upgrade/downgrade the application. This hard block is
+   intentional - cross-version replacement crashes on startup.
+
+Q: Yellow warning: the project signature string was not found in the DLL?
+A: The file may not be built from this project. Verify its origin before
+   deciding whether to install (the warning does not block; the
+   responsibility is yours).
+
+Q: Bambu Studio was updated - does the patch still work?
+A: Application updates overwrite the DLL. Recompile the DLL for the new
+   version and reinstall. If the official update changed the preset
+   format, the patch needs re-adapting too.
+
+Q: My print failed / the plate got scratched - what now?
+A: First "Restore official DLL" to rule out this tool. If the bed
+   leveling switch was the cause, switch "Bed Leveling" back to "On".
+   All consequences of using this tool are borne by the user per the
+   disclaimer.
+
+======================================================
+
+This tool is provided "as is", with no warranty of any kind. The full
+disclaimer (20 sections) is in DISCLAIMER.md on the project page, or read
+the embedded copy when running the installer.

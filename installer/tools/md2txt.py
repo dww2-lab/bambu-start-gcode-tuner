@@ -7,12 +7,26 @@
 不允许两边各写一份。
 
 用法:
-    python md2txt.py <DISCLAIMER.md> <disclaimer.txt>
+    python md2txt.py <DISCLAIMER.md> <disclaimer.txt> [en]
+    第三个参数为 en 时使用英文版页眉（用于 DISCLAIMER.en.md）。
 """
 import re
 import sys
 import unicodedata
 import pathlib
+
+HEADERS = {
+    "zh": (
+        "以下为完整免责声明与使用条款（v2.0）。\n"
+        "必须滚动至最底部、勾选确认后，才能进行下一步操作。\n"
+        "本文件由仓库根目录 DISCLAIMER.md 自动生成，中文版本为唯一准据文本。\n"
+    ),
+    "en": (
+        "Full disclaimer and terms of use (v2.0), English translation.\n"
+        "You must scroll to the bottom and check the consent box before continuing.\n"
+        "Generated from DISCLAIMER.en.md at the repository root. The Chinese original prevails.\n"
+    ),
+}
 
 # 分隔线的目标宽度（按半角字符计）。
 # 安装器里的文本框大约只有 55~60 个半角字符宽，写 78 会被折成两行，很难看。
@@ -141,16 +155,12 @@ def convert(md_text):
     while cleaned and cleaned[-1] == "":
         cleaned.pop()
 
-    header = (
-        "以下为完整免责声明与使用条款（v2.0）。\n"
-        "必须滚动至最底部、勾选确认后，才能进行下一步操作。\n"
-        "本文件由仓库根目录 DISCLAIMER.md 自动生成，中文版本为唯一准据文本。\n"
-    )
+    header = HEADERS["en"] if len(sys.argv) > 3 and sys.argv[3] == "en" else HEADERS["zh"]
     return header + "\n".join(cleaned) + "\n"
 
 
 def main():
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (3, 4):
         print(__doc__)
         return 2
     src = pathlib.Path(sys.argv[1])
