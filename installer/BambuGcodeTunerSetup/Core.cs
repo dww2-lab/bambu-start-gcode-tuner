@@ -430,12 +430,62 @@ namespace BambuGcodeTunerSetup
             }
             else
             {
-                list.Add(new CheckItem
+                // 版本资源读不到时的降级比对：①配套 .tunerinfo 清单 ②安装记录里的哈希
+                CheckItem fallback = null;
+
+                // ① 构建脚本生成的配套清单（DLL 同目录同名 .tunerinfo）
+                string manifestVersion, manifestSha, manifestErr;
+                ReadTunerInfo(pi.Path, out manifestVersion, out manifestSha, out manifestErr);
+                if (manifestSha.Length > 0)
                 {
-                    Level = Level.Warn,
-                    Text = "无法读取版本信息（软件 " + (sv.Length > 0 ? sv : "未知") + " / DLL " + (pv.Length > 0 ? pv : "未知") +
-                           "），无法自动比对。请自行确认两者来自同一版本"
-                });
+                    string shaPayload = (pi.Sha ?? "").Trim();
+                    if (shaPayload.Length == 0) shaPayload = Sha256(pi.Path);
+                    if (shaPayload.Length > 0 && string.Equals(manifestSha, shaPayload, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (sv.Length > 0 && manifestVersion.Length > 0 && !VersionEqual(sv, manifestVersion))
+                            fallback = new CheckItem
+                            {
+                                Level = Level.Block,
+                                Text = "清单版本不一致：DLL 清单标明基于软件 " + manifestVersion + " 编译，当前软件是 " + sv + "。跨版本替换极可能启动失败，安装程序已阻止"
+                            };
+                        else
+                            fallback = new CheckItem
+                            {
+                                Level = Level.Ok,
+                                Text = "版本按清单确认：DLL 基于" + (manifestVersion.Length > 0 ? "软件 " + manifestVersion : "清单记录的版本") +
+                                       " 编译，哈希校验一致" + (sv.Length > 0 ? "，与当前软件 " + sv + " 相符" : "")
+                            };
+                    }
+                }
+
+                // ② 与上次安装的 DLL 逐字节相同（source_sha256 来自安装记录）
+                if (fallback == null && si.HasMarker)
+                {
+                    var mk = ReadMarker(si.MarkerPath);
+                    string prevSha;
+                    mk.TryGetValue("source_sha256", out prevSha);
+                    if (!string.IsNullOrEmpty(prevSha))
+                    {
+                        string shaPayload = (pi.Sha ?? "").Trim();
+                        if (shaPayload.Length == 0) shaPayload = Sha256(pi.Path);
+                        if (shaPayload.Length > 0 && string.Equals(prevSha, shaPayload, StringComparison.OrdinalIgnoreCase))
+                            fallback = new CheckItem
+                            {
+                                Level = Level.Ok,
+                                Text = "DLL 无版本信息，但与上次安装的文件逐字节相同（SHA256 一致），可覆盖安装"
+                            };
+                    }
+                }
+
+                if (fallback != null)
+                    list.Add(fallback);
+                else
+                    list.Add(new CheckItem
+                    {
+                        Level = Level.Warn,
+                        Text = "无法读取版本信息（软件 " + (sv.Length > 0 ? sv : "未知") + " / DLL " + (pv.Length > 0 ? pv : "未知") +
+                               "），也没有可核对的清单或安装记录。请自行确认两者来自同一版本"
+                    });
             }
 
             return list;
@@ -636,6 +686,8 @@ namespace BambuGcodeTunerSetup
                 sb.AppendLine("disclaimer_version=" + Program.DisclaimerVersion);
                 sb.AppendLine("disclaimer_sha256=" + Program.DisclaimerSha256);
                 sb.AppendLine("source_sha256=" + shaPayload);
+                sb.AppendLine("source_version=" + (pi.Version ?? ""));
+                sb.AppendLine("source_size=" + pi.Size);
                 sb.AppendLine("original_sha256=" + shaOrig);
                 sb.AppendLine("original_size=" + sizeOrig);
                 sb.AppendLine("backup_file=" + Path.GetFileName(si.BackupPath));
@@ -753,6 +805,33 @@ namespace BambuGcodeTunerSetup
         {
             if (string.IsNullOrEmpty(sha)) return "-";
             return sha.Length > 16 ? sha.Substring(0, 16) : sha;
+        }
+
+        /// <summary>
+        /// 读取 DLL 配套清单（&lt;dll&gt;.tunerinfo，构建脚本生成）。
+        /// 识别 dll_sha256 / studio_version / built_at 三个键；sha 不区分大小写。
+        /// </summary>
+        public static void ReadTunerInfo(string dllPath, out string studioVersion, out string dllSha, out string err)
+        {
+            studioVersion = ""; dllSha = ""; err = "";
+            try
+            {
+                if (string.IsNullOrEmpty(dllPath)) { err = "路径为空"; return; }
+                string infoPath = dllPath + ".tunerinfo";
+                if (!File.Exists(infoPath)) { err = "无清单"; return; }
+                foreach (var line in File.ReadAllLines(infoPath, Encoding.UTF8))
+                {
+                    int i = line.IndexOf('=');
+                    if (i <= 0) continue;
+                    string k = line.Substring(0, i).Trim();
+                    string v = line.Substring(i + 1).Trim();
+                    if (string.Equals(k, "studio_version", StringComparison.OrdinalIgnoreCase) && studioVersion.Length == 0)
+                        studioVersion = v;
+                    else if (string.Equals(k, "dll_sha256", StringComparison.OrdinalIgnoreCase) && dllSha.Length == 0)
+                        dllSha = v;
+                }
+            }
+            catch (Exception ex) { err = ex.Message; }
         }
 
         /// <summary>读取安装记录里的键值（用于界面显示，失败时返回空字典）。</summary>

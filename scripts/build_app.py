@@ -14,7 +14,9 @@
 """
 import argparse
 import glob
+import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -89,6 +91,38 @@ def build_env(msvc, vs, sdk_root, sdk, deps):
     return env, cmake
 
 
+def write_tunerinfo(src, bld):
+    """编译成功后，在 BambuStudio.dll 旁边生成 <同名>.tunerinfo 清单。
+
+    内容: studio_version / dll_sha256 / built_at
+    用途: 安装器在 DLL 版本资源不可读时降级比对（版本按清单 + 哈希核对）。
+    """
+    dll = os.path.join(bld, "src", "BambuStudio.dll")
+    if not os.path.isfile(dll):
+        print("write_tunerinfo: 找不到", dll, "，跳过")
+        return
+    version = ""
+    inc = os.path.join(src, "version.inc")
+    try:
+        with open(inc, "r", encoding="utf-8", errors="replace") as f:
+            m = re.search(r'set\(SLIC3R_VERSION\s+"([^"]+)"\)', f.read())
+        if m:
+            version = m.group(1)
+    except OSError as e:
+        print("write_tunerinfo: 读 version.inc 失败:", e)
+    h = hashlib.sha256()
+    with open(dll, "rb") as f:
+        for chunk in iter(lambda: f.read(8 * 1024 * 1024), b""):
+            h.update(chunk)
+    info = dll + ".tunerinfo"
+    with open(info, "w", encoding="utf-8", newline="\n") as f:
+        f.write("studio_version=%s\n" % version)
+        f.write("dll_sha256=%s\n" % h.hexdigest())
+        f.write("built_at=%s\n" % time.strftime("%Y-%m-%d %H:%M:%S"))
+        f.write("source=https://github.com/dww2-lab/bambu-start-gcode-tuner\n")
+    print("write_tunerinfo: 已生成", info, "（studio_version=%s）" % (version or "未知"))
+
+
 def main():
     ap = argparse.ArgumentParser(description="配置 / 编译 Bambu Studio 主工程")
     ap.add_argument("mode", choices=["configure", "build", "all"], help="configure / build / all")
@@ -131,6 +165,7 @@ def main():
 
     if args.mode in ("build", "all"):
         run([cmake, "--build", bld, "-j", str(args.jobs)])
+        write_tunerinfo(src, bld)
 
 
 if __name__ == "__main__":

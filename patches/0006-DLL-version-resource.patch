@@ -1,0 +1,49 @@
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -125,6 +125,8 @@ endif()
+ # Create a slic3r executable
+ # Process manifests for various platforms.
+ configure_file(${CMAKE_CURRENT_SOURCE_DIR}/platform/msw/BambuStudio.rc.in ${CMAKE_CURRENT_BINARY_DIR}/BambuStudio.rc @ONLY)
++# StartGcodeTuner: DLL 也带上 VERSIONINFO，安装器靠它做版本比对（官方 DLL 本身没有版本资源）
++configure_file(${CMAKE_CURRENT_SOURCE_DIR}/platform/msw/BambuStudioDll.rc.in ${CMAKE_CURRENT_BINARY_DIR}/BambuStudioDll.rc @ONLY)
+ configure_file(${CMAKE_CURRENT_SOURCE_DIR}/platform/msw/BambuStudio.manifest.in ${CMAKE_CURRENT_BINARY_DIR}/BambuStudio.manifest @ONLY)
+ configure_file(${CMAKE_CURRENT_SOURCE_DIR}/platform/osx/Info.plist.in ${CMAKE_CURRENT_BINARY_DIR}/Info.plist @ONLY)
+ if (APPLE)
+@@ -137,7 +139,7 @@ if (APPLE)
+     endforeach()
+ endif()
+ if (WIN32)
+-    add_library(BambuStudio SHARED BambuStudio.cpp BambuStudio.hpp CLIUtils.cpp CLIUtils.hpp)
++    add_library(BambuStudio SHARED BambuStudio.cpp BambuStudio.hpp CLIUtils.cpp CLIUtils.hpp ${CMAKE_CURRENT_BINARY_DIR}/BambuStudioDll.rc)
+ else ()
+     add_executable(BambuStudio BambuStudio.cpp BambuStudio.hpp CLIUtils.cpp CLIUtils.hpp)
+ endif ()
+diff --git a/src/platform/msw/BambuStudioDll.rc.in b/src/platform/msw/BambuStudioDll.rc.in
+new file mode 100644
+--- /dev/null
++++ b/src/platform/msw/BambuStudioDll.rc.in
+@@ -0,0 +1,23 @@
++1 VERSIONINFO
++FILEVERSION @SLIC3R_COMMA_SEPARATED_VERSION@
++PRODUCTVERSION @SLIC3R_COMMA_SEPARATED_VERSION@
++{
++ BLOCK "StringFileInfo"
++ {
++  BLOCK "040904E4"
++  {
++   VALUE "CompanyName", "Bambu Research"
++   VALUE "FileDescription", "BambuStudio (StartGcodeTuner build)"
++   VALUE "FileVersion", "@SLIC3R_VERSION@"
++   VALUE "ProductName", "BambuStudio"
++   VALUE "ProductVersion", "@SLIC3R_BUILD_ID@"
++   VALUE "InternalName", "BambuStudio"
++   VALUE "LegalCopyright", "Copyright(C) 2021-2025 Lunkuo All Rights Reserved. Modified build by StartGcodeTuner (AGPL-3.0), see https://github.com/dww2-lab/bambu-start-gcode-tuner"
++   VALUE "OriginalFilename", "BambuStudio.dll"
++  }
++ }
++ BLOCK "VarFileInfo"
++ {
++   VALUE "Translation", 0x409, 1252
++ }
++}
