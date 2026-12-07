@@ -122,7 +122,33 @@ Step 5: If Bambu Studio is running, the program asks whether to end the
 
 ======================================================
 
-5. How to Restore
+5. IMPORTANT: Cloud Send-Print Error -26
+
+After replacing the DLL, sending prints via your Bambu account is
+blocked with "Your software is not signed, and some printing functions
+have been restricted" (error code -26). This is the anti-tampering
+mechanism of Bambu's official closed-source network plugin (it verifies
+the host application's signature). This tool does not - and should not -
+bypass it.
+
+Three paths that are NOT affected:
+- Slice export / SD card / USB stick printing - fully unaffected.
+- LAN-mode printing - a separate code path, expected to work
+  (please verify with your printer).
+- Cloud printing after restoring the official DLL - fully normal.
+
+Recommended workflow (switch effects fully survive the restore):
+Switch changes are written into the "machine preset" G-code text, not
+into the DLL. So: 1) flip the switches -> 2) open the installer and
+click "Restore official DLL" -> 3) print via cloud as usual. After the
+restore the sidebar panel disappears, but the G-code changes already
+written keep working - the printer executes what is inside the sliced
+file, regardless of which DLL is installed. To change settings again,
+reinstall the patched DLL.
+
+======================================================
+
+6. How to Restore
 
 - Open the installer -> click "Restore official DLL". The
   BambuStudio.dll.official.bak created automatically in the install
@@ -133,7 +159,7 @@ Step 5: If Bambu Studio is running, the program asks whether to end the
 
 ======================================================
 
-6. FAQ
+7. FAQ
 
 Q: Double-clicking does nothing / complains about .NET?
 A: This tool requires Windows 10 1803 or later, or Windows 11 (the
@@ -153,6 +179,12 @@ Q: Bambu Studio was updated - does the patch still work?
 A: Application updates overwrite the DLL. Recompile the DLL for the new
    version and reinstall. If the official update changed the preset
    format, the patch needs re-adapting too.
+
+Q: Cloud send-print fails with error -26 / "software is not signed"?
+A: See section 5. This is Bambu's official plugin verifying the host
+   signature (anti-tampering). Slice export and LAN printing are not
+   affected; for cloud printing follow the section-5 workflow:
+   flip switches -> restore official DLL -> print (effects preserved).
 
 Q: My print failed / the plate got scratched - what now?
 A: First "Restore official DLL" to rule out this tool. If the bed

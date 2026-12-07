@@ -91,7 +91,30 @@
      option_auto_bed_level->Hide();
      option_flow_dynamics_cali->Hide();
      option_nozzle_offset_cali_cali->Hide();
-@@ -3554,6 +3617,111 @@
+@@ -3003,6 +3066,22 @@
+     }
+     m_checkbox_list["flow_cali"]->Show(obj->is_support_pa_calibration);
+ 
++    /*起始 G-code 去重：若当前机器预设的 start gcode 里存在我们接管的
++     * 同名段（流量校准 / 热床调平），说明官方勾选在该机型上是无效下发
++     * （固件不因此跳过 machine_start_gcode 里的对应区块），隐藏官方项，
++     * 只保留真正生效的那一套开关，避免同屏出现两组校准选项。*/
++    {
++        PresetBundle *tune_pb = wxGetApp().preset_bundle;
++        if (tune_pb && tune_pb->printers.get_edited_preset().config.has("machine_start_gcode")) {
++            const auto gstate = Slic3r::GUI::start_gcode_tuner::state(
++                tune_pb->printers.get_edited_preset().config.opt_string("machine_start_gcode"));
++            if (gstate.count("gcode_bed_leveling"))
++                m_checkbox_list["bed_leveling"]->Hide();
++            if (gstate.count("gcode_flow_cali"))
++                m_checkbox_list["flow_cali"]->Hide();
++        }
++    }
++
+     update_options_layout();
+ }
+ 
+@@ -3554,6 +3633,111 @@
      }
  }
  

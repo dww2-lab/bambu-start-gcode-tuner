@@ -23,7 +23,7 @@ Bambu Studio 的「发送打印」对话框里有「自动热床调平」「动�
 ## 它做了什么
 
 - 左侧栏「打印机」内容下方、「项目耗材列表」上方，新增可折叠分区 **起始 G-code**，三个二段开关（打开 / 关闭）：**流量校准 / 热床调平 / 开机震动校准**
-- 「发送打印」对话框里也有一组同款开关
+- 「发送打印」对话框里也有一组同款开关；当前机器预设里存在我们接管的段时，会**自动隐藏官方对应的无效勾选**（自动热床调平 / 动态流量校准），不会再出现两套开关并存的困惑
 - 关：把该段 `M622 J1 … M623` 区块逐行前面加 `;`，并在首尾插入 `;@@CAP-OFF <段名>` / `;@@CAP-END <段名>` 两行标记
 - 开机震动校准按**指令行定位**（匹配 `M970` / `M974` 激振扫描行，行首嵌 `;@@CAP-OFF gcode_vibration_check;` 标记）——各机型段落注释标记五花八门（A1 有 start/end、P1 系结尾标记带拼写错误、X1 系重复两次、H2D/P2S/X2D 等新机型没有标记），按指令行匹配反而全机型通用；只注释扫描行本身，移动/归位/换料流程全部保留
 - 开：删掉两行标记，再把区块内每行开头的 `;` 去掉一个 —— 原本是注释的行经历 `;` → `;;` → `;`，所以**可完整还原，幂等**
@@ -150,6 +150,27 @@ build_win.bat -d C:\deps
 
 全部是**纯插入**，没有删改上游任何一行，补丁可逐块审阅。
 
+## 重要：云端打印限制（发送打印报错 -26）
+
+**替换 DLL 后，用拓竹账号「云端发送打印」会被拦截**，报错：
+「您的软件未签名，部分打印功能受限使用。请使用官方签名的软件版本。」（错误代码 -26）
+
+原因：Bambu Studio 的**闭源网络插件**（`%APPDATA%\BambuStudio\plugins\bambu_networking.dll`，随 CDN 自动更新）会对宿主程序做 Authenticode 签名校验，替换过的 `BambuStudio.dll` 没有拓竹签名，云端发送即被拒绝。这是拓竹的防篡改机制，**本项目不会、也不应绕过它**。
+
+三个不受影响的路径：
+
+| 场景 | 是否受影响 | 说明 |
+|---|---|---|
+| **一键还原官方 DLL 后云端打印** | ❌ 不受影响 | **推荐工作流**，见下 |
+| **局域网（LAN 模式）打印** | 预计不受影响 | 局域网直连走独立代码路径，未做签名拦截（待更多机型实测确认） |
+| 切片导出 / SD 卡 / U 盘打印 | ❌ 不受影响 | 与网络插件无关 |
+
+**推荐工作流（开关设置在还原后完全保留）**：
+
+> 开关改动写的是**机器预设 JSON**，和 DLL 无关。所以只需：
+> **① 拨好开关 → ② 安装程序点「还原官方 DLL」→ ③ 正常云端打印。**
+> 还原后侧栏开关面板消失，但已写入的 G-code 修改**继续生效**——打印机执行的是切片文件里的内容，与哪个 DLL 无关。想再改设置时再装回补丁 DLL 即可。
+
 ## 已知限制
 
 - **版本锁定**：补丁针对 02.09.02.62。其它版本要先确认 `Plater.cpp` / `SelectMachine.cpp` 对应位置没变
@@ -194,3 +215,5 @@ DISCLAIMER.md   免责声明与使用条款（使用前必读，安装程序会�
 Unofficial patch for Bambu Studio (≥ 02.09.02.62) that adds a **Start G-code** panel to the left sidebar with three toggle switches: **Flow Calibration**, **Bed Leveling** and **Startup Vibration Check**. On A1 / A1 mini the "Auto bed leveling" / "Dynamic flow calibration" checkboxes in the print dialog are no-ops: the firmware still runs the `M622 J1` blocks inside the machine preset's `machine_start_gcode`. This patch lets you comment those blocks out (and restore them losslessly) from the UI, editing only the `machine_start_gcode` string of the current machine preset. The **Startup Vibration Check** switch targets the `M970`/`M974` excitation sweep — the loud "brrrr" shake before every print — via line-level matching that works on **all 31 machine presets**; vibration compensation during printing (`M975`) is untouched and still uses the last saved calibration. Turning **bed leveling off** shows a risk-confirmation dialog first, and disabling the vibration check shows a notice about degraded print quality if the printer was recently moved or belts re-tensioned.
 
 Source patches only, AGPL-3.0, no official binaries bundled. Tested on Windows with A1 0.4 nozzle. Build instructions in [docs/build-windows.md](docs/build-windows.md).
+
+**Important — cloud printing restriction (error -26):** after replacing the DLL, sending prints via your Bambu account is blocked by Bambu's closed-source network plugin (`bambu_networking.dll`), which performs an Authenticode signature check on the host. This is Bambu's anti-tampering mechanism and this project does **not** bypass it. Recommended workflow: flip the switches → restore the official DLL with the installer → print via cloud as usual — switch changes live in the **machine preset JSON**, so they keep working after the restore. LAN-mode printing and slicing/export are expected to be unaffected.

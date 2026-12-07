@@ -288,7 +288,9 @@ This section explains what each switch and the DLL replacement actually do, so y
 
 6.5 **DLL replacement**: the `BambuStudio.dll` built by this project overwrites the official file. This operation **only affects UI and local logic** and does not change algorithms outside the slicing engine, but **the version must match exactly** — otherwise see 5.7.1.
 
-6.6 **Scope of modification**: only the start-G-code field of the machine preset of the **currently selected printer** is rewritten. Other printer presets, filament presets, process presets, slicer settings, and firmware are **not affected**.
+6.6 **Cloud printing restriction (error -26)**: after the DLL is replaced, the signature check performed by Bambu's **closed-source network plugin** (`bambu_networking.dll`) on the host will fail, and **sending prints via your Bambu account will be rejected** ("software is not signed", error code -26). This is Bambu's anti-tampering mechanism; this project does **not** bypass or circumvent it. Slice export / SD / USB printing is unaffected; LAN-mode printing is expected to be unaffected (not exhaustively tested); the workflow "flip switches → restore official DLL → print via cloud" is unaffected — switch changes live in the machine preset and keep working after the restore. If you rely on cloud printing, evaluate whether this limitation is acceptable before using this tool.
+
+6.7 **Scope of modification**: only the start-G-code field of the machine preset of the **currently selected printer** is rewritten. Other printer presets, filament presets, process presets, slicer settings, and firmware are **not affected**.
 
 ---
 
