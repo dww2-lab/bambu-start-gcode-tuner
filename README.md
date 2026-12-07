@@ -161,13 +161,14 @@ build_win.bat -d C:\deps
 
 | 场景 | 是否受影响 | 说明 |
 |---|---|---|
-| **一键还原官方 DLL 后云端打印** | ❌ 不受影响 | **推荐工作流**，见下 |
+| **独立版工具（不替换 DLL）** | ❌ 不受影响 | **最省心方案**，见下 |
+| **一键还原官方 DLL 后云端打印** | ❌ 不受影响 | 补丁 DLL 版的推荐工作流，见下 |
 | **局域网（LAN 模式）打印** | 预计不受影响 | 局域网直连走独立代码路径，未做签名拦截（待更多机型实测确认） |
 | 切片导出 / SD 卡 / U 盘打印 | ❌ 不受影响 | 与网络插件无关 |
 
-**推荐工作流（开关设置在还原后完全保留）**：
+**方案一（推荐）：独立版工具 `BambuGcodeTuner.exe`** —— 约 0.5 MB 的绿色单文件（见 Releases 的 `BambuGcodeTuner-StandaloneTool.zip`），**完全不替换 DLL**，直接改写机器预设的起始 G-code 模板：同一套无损改写逻辑、同样的三开关，签名校验永远不会触发，云端打印、账号、固件更新全部正常。代价是 Studio 里没有侧栏面板，改设置要开这个小工具，改完重启 Studio 生效。源码在 `tool/`，构建见 `tool/build.ps1`。
 
-> 开关改动写的是**机器预设 JSON**，和 DLL 无关。所以只需：
+**方案二：补丁 DLL + 还原工作流** —— 开关改动写的是**机器预设 JSON**，与 DLL 无关：
 > **① 拨好开关 → ② 安装程序点「还原官方 DLL」→ ③ 正常云端打印。**
 > 还原后侧栏开关面板消失，但已写入的 G-code 修改**继续生效**——打印机执行的是切片文件里的内容，与哪个 DLL 无关。想再改设置时再装回补丁 DLL 即可。
 
@@ -183,8 +184,8 @@ build_win.bat -d C:\deps
 
 - [x] 安装程序：强制阅读免责声明、版本/映像校验、备份与回滚、一键还原
 - [x] 开机震动校准开关（M970/M974 行级定位，全机型通用）
+- [x] 独立版工具（GUI + CLI，不替换 DLL，云端打印不受 -26 限制）
 - [ ] 侧栏按 `state()` 结果隐藏不存在的段
-- [ ] 独立 CLI 工具：不换 DLL，直接改自己账号下的预设 JSON（跨版本可用）
 - [ ] 截图与 GIF
 
 ## 目录结构
@@ -194,6 +195,7 @@ patches/        五个统一 diff 补丁（顺序应用即可）
 docs/           机制说明、编译说明
 scripts/        构建辅助脚本、安装脚本
 installer/      安装程序源码（C# / WinForms）+ 构建脚本 + 生成的 exe
+tool/           独立版调参工具源码（Win32 GUI + CLI，不替换 DLL）
 DISCLAIMER.md   免责声明与使用条款（使用前必读，安装程序会强制阅读）
 ```
 
@@ -216,4 +218,4 @@ Unofficial patch for Bambu Studio (≥ 02.09.02.62) that adds a **Start G-code**
 
 Source patches only, AGPL-3.0, no official binaries bundled. Tested on Windows with A1 0.4 nozzle. Build instructions in [docs/build-windows.md](docs/build-windows.md).
 
-**Important — cloud printing restriction (error -26):** after replacing the DLL, sending prints via your Bambu account is blocked by Bambu's closed-source network plugin (`bambu_networking.dll`), which performs an Authenticode signature check on the host. This is Bambu's anti-tampering mechanism and this project does **not** bypass it. Recommended workflow: flip the switches → restore the official DLL with the installer → print via cloud as usual — switch changes live in the **machine preset JSON**, so they keep working after the restore. LAN-mode printing and slicing/export are expected to be unaffected.
+**Important — cloud printing restriction (error -26):** after replacing the DLL, sending prints via your Bambu account is blocked by Bambu's closed-source network plugin (`bambu_networking.dll`), which performs an Authenticode signature check on the host. This is Bambu's anti-tampering mechanism and this project does **not** bypass it. Two unaffected paths: the **standalone tool** (`BambuGcodeTuner.exe`, see `tool/` and the `BambuGcodeTuner-StandaloneTool.zip` release asset) never touches the DLL at all — same lossless rewriting logic, same switches, no signature check involved; or the restore workflow: flip the switches → restore the official DLL with the installer → print via cloud as usual — switch changes live in the **machine preset JSON**, so they keep working after the restore. LAN-mode printing and slicing/export are expected to be unaffected.
