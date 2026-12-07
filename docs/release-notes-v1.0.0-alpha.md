@@ -9,12 +9,12 @@ A collapsible **"Start G-code"** panel in the sidebar and the "Send Print" dialo
 ## ⚠️ Cloud printing / 云端打印必读
 
 **EN:** After installing the patched DLL, sending prints via your Bambu account is blocked with "software is not signed" (error **-26**) — this is the signature check in Bambu's closed-source network plugin. This project does **not** bypass it. Three unaffected paths:
-1. **Standalone tool (recommended):** `BambuGcodeTuner-StandaloneTool.zip` — a ~0.5 MB portable app that edits the machine presets **without touching the DLL at all**: same lossless rewriting logic, same three switches, and Bambu's signature check never triggers. GUI + CLI included.
+1. **Standalone tool (recommended):** `BambuGcodeTuner-StandaloneTool.zip` — a ~0.5 MB portable app that edits the machine presets **without touching the DLL at all**: same lossless rewriting logic, same three switches, and Bambu's signature check never triggers. GUI (main window + floating panel that docks to the Studio window) + CLI included.
 2. **Restore workflow:** flip the switches → click **Restore official DLL** in the installer → print via cloud as usual. Switch changes live in the **machine preset**, so they keep working after the restore.
 3. Slice export / SD-card printing; LAN-mode printing is expected to work (please verify).
 
 **中文：** 安装补丁 DLL 后，拓竹账号「云端发送打印」会被拦截（「软件未签名」，错误 **-26**）——这是拓竹闭源网络插件的签名校验机制，本项目**不绕过**。三条不受影响的路径：
-1. **独立版工具（推荐）：** `BambuGcodeTuner-StandaloneTool.zip` —— 约 0.5 MB 绿色单文件，**完全不替换 DLL**，直接改写机器预设：同一套无损改写逻辑、同样的三开关，签名校验永远不会触发。带图形界面和命令行。
+1. **独立版工具（推荐）：** `BambuGcodeTuner-StandaloneTool.zip` —— 约 0.5 MB 绿色单文件，**完全不替换 DLL**，直接改写机器预设：同一套无损改写逻辑、同样的三开关，签名校验永远不会触发。带图形界面（主窗口 + 吸附 Studio 的悬浮面板）和命令行。
 2. **还原工作流：** 拨好开关 → 安装器点「还原官方 DLL」→ 云端打印照常。开关改动写在机器预设里，还原后依然生效。
 3. 切片导出 / SD 卡打印；局域网打印预计可用（请实测）。
 
@@ -26,7 +26,7 @@ The installer ships in two languages; the DLL is one language-adaptive build (sh
 
 | Asset / 资产 | Language / 语言 | Contents / 内容 |
 |---|---|---|
-| `BambuGcodeTuner-StandaloneTool.zip` | EN+ZH / 双语界面 | **Standalone tool** (no DLL replacement, cloud printing unaffected) 独立版工具 |
+| `BambuGcodeTuner-StandaloneTool.zip` | EN+ZH / 双语界面 | **Standalone tool** (no DLL replacement, cloud printing unaffected; floating panel + main window + CLI) 独立版工具 |
 | `BambuGcodeTuner-v1.0.0-alpha-EN.zip` | English | Installer (EN UI) + English user guide |
 | `BambuGcodeTuner-v1.0.0-alpha-CN.zip` | 中文 | 安装器（中文界面）+ 中文使用教程 |
 | `BambuStudio-dll-02.09.02.62.zip` | EN+ZH UI / 双语界面 | Patched `BambuStudio.dll` + `.tunerinfo` manifest (**only for Studio 02.09.02.62** / 仅适用 Studio **02.09.02.62**) |

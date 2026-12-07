@@ -10,6 +10,7 @@
 //
 // 用法：直接双击运行。可选参数：
 //   --datadir "<路径>"   指定 Bambu Studio 数据目录（默认 %APPDATA%\BambuStudio）
+//   --float              只启动悬浮面板（置顶小窗，自动吸附 Bambu Studio 窗口边缘）
 //
 // 编译（MSVC，/MT 静态链接，无运行时依赖）：
 //   cl /nologo /utf-8 /EHsc /std:c++17 /O2 /MT main.cpp /Fe:BambuGcodeTuner.exe ^
@@ -97,6 +98,28 @@ static const Tr T_S_ON         = {"on",                                         
 static const Tr T_S_OFF        = {"OFF",                                         "关"};
 static const Tr T_S_NA         = {"n/a",                                         "无此段"};
 static const Tr T_STUDIO_RUNNING = {"[BLOCKED] close Bambu Studio first.",       "【已阻止】请先退出 Bambu Studio。"};
+static const Tr T_OPEN_FLOAT   = {"Float panel (dock to Studio)", "悬浮面板（吸附 Studio）"};
+
+// ---- 悬浮面板 ----
+static const Tr T_F_TITLE         = {"Calibration Panel",              "校准面板"};
+static const Tr T_F_FLOW          = {"Flow calibration",               "流量校准"};
+static const Tr T_F_BED           = {"Bed leveling",                   "热床调平"};
+static const Tr T_F_VIBE          = {"Vibration calibration",          "震动校准"};
+static const Tr T_F_APPLY         = {"Apply",                          "应用"};
+static const Tr T_F_RESTORE       = {"Restore",                        "还原"};
+static const Tr T_F_NO_STUDIO     = {"Bambu Studio not detected (parked at screen edge).", "未检测到 Bambu Studio（停靠在屏幕边）。"};
+static const Tr T_F_STUDIO_ON     = {"Studio running - changes take effect after restart.", "Studio 运行中——应用后需重启 Studio 生效。"};
+static const Tr T_F_READY         = {"Studio closed. Start it again to load new settings.", "Studio 已退出。重新启动后生效。"};
+static const Tr T_F_APPLYING      = {"Applying...",                    "正在应用…"};
+static const Tr T_F_APPLIED       = {"Applied. Start Bambu Studio to take effect.", "已应用。启动 Bambu Studio 即生效。"};
+static const Tr T_F_OKNC          = {"Already in requested state.",    "已处于目标状态，无需改动。"};
+static const Tr T_F_FAIL          = {"Failed: ",                       "失败："};
+static const Tr T_F_RESTORING     = {"Restoring factory template...",  "正在还原出厂模板…"};
+static const Tr T_F_RESTORED      = {"Factory template restored.",     "已还原出厂模板。"};
+static const Tr T_F_NO_BACKUP     = {"No backup (never modified).",    "无备份（从未修改过）。"};
+static const Tr T_F_CONFIRM_CLOSE = {"Bambu Studio is running. Close it and apply?\n(Unsaved jobs will prompt to save)", "检测到 Bambu Studio 正在运行。关闭它并应用？\n（未保存的作业会提示保存）"};
+static const Tr T_F_CLOSE_TIMEOUT = {"Bambu Studio did not exit in time. Cancelled.", "Bambu Studio 未在限时内退出，已取消。"};
+static const Tr T_F_NO_MACHINE    = {"No templates found. Run Bambu Studio once first.", "未找到模板。请先运行一次 Bambu Studio。"};
 
 // ------------------------------- 全局状态 ---------------------------------
 
@@ -113,6 +136,18 @@ static HFONT  g_font          = nullptr;
 static std::wstring g_datadir;
 static std::vector<MachineInfo> g_machines;
 
+// 悬浮面板状态
+static HWND   g_float_hwnd   = nullptr;
+static DWORD  g_studio_pid   = 0;
+static HWND   g_studio_hwnd  = nullptr;
+static LONG   g_dock_dx      = 12;    // 面板相对 Studio 窗口右上角的吸附偏移
+static LONG   g_dock_dy      = 12;
+static bool   g_float_dirty  = false; // 用户改了勾选但未应用时，定时器不回写
+static int    g_tick         = 0;
+static bool   g_user_dragging = false; // 只有真实拖拽才更新吸附偏移
+static std::wstring g_status_msg;     // 悬浮面板临时状态文字（停留几秒）
+static int    g_status_hold  = 0;
+
 static const int IDC_COMBO    = 1001;
 static const int IDC_CHK_FLOW = 1002;
 static const int IDC_CHK_BED  = 1003;
@@ -122,6 +157,16 @@ static const int IDC_RESTORE  = 1006;
 static const int IDC_REFRESH  = 1007;
 static const int IDC_STATUS   = 1008;
 static const int IDC_WARN     = 1009;
+static const int IDC_FLOAT    = 1010;
+
+// 悬浮面板控件 ID
+static const int IDC_F_COMBO    = 2001;
+static const int IDC_F_CHK_FLOW = 2002;
+static const int IDC_F_CHK_BED  = 2003;
+static const int IDC_F_CHK_VIBE = 2004;
+static const int IDC_F_APPLY    = 2005;
+static const int IDC_F_RESTORE  = 2006;
+static const int IDC_F_STATUS   = 2007;
 
 // ------------------------------- 工具函数 ---------------------------------
 
@@ -312,6 +357,11 @@ static void on_restore()
     }
 }
 
+static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
+
+// 悬浮面板（定义在后面，主窗口需要提前引用）
+static void open_float_window(HINSTANCE hInst);
+
 static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {
@@ -334,7 +384,8 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         make(L"BUTTON", TR_U(T_APPLY),   BS_PUSHBUTTON, 16, 166, 140, 30, IDC_APPLY);
         make(L"BUTTON", TR_U(T_RESTORE), BS_PUSHBUTTON, 166, 166, 140, 30, IDC_RESTORE);
         make(L"BUTTON", TR_U(T_REFRESH), BS_PUSHBUTTON, 316, 166, 140, 30, IDC_REFRESH);
-        make(L"STATIC", TR_U(T_HINT), 0, 16, 206, 480, 40, -1);
+        make(L"BUTTON", TR_U(T_OPEN_FLOAT), BS_PUSHBUTTON, 366, 208, 130, 30, IDC_FLOAT);
+        make(L"STATIC", TR_U(T_HINT), 0, 16, 206, 340, 40, -1);
         make(L"STATIC", L"", 0, 16, 250, 480, 20, IDC_WARN);
         HWND status = make(L"EDIT", L"", WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL,
                            16, 274, 480, 130, IDC_STATUS);
@@ -350,6 +401,7 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         else if (id == IDC_APPLY && code == BN_CLICKED)   on_apply();
         else if (id == IDC_RESTORE && code == BN_CLICKED) on_restore();
         else if (id == IDC_REFRESH && code == BN_CLICKED) reload_combo();
+        else if (id == IDC_FLOAT && code == BN_CLICKED)   open_float_window(GetModuleHandleW(nullptr));
         return 0;
     }
     case WM_DESTROY:
@@ -357,6 +409,350 @@ static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+// ----------------------------- 悬浮面板模式 --------------------------------
+// 独立置顶小窗，自动吸附 Bambu Studio 窗口边缘并跟随移动。
+// 不修改 Studio 程序本体（只写预设模板文件），因此不存在 -26 风险。
+
+static std::wstring float_settings_path()
+{
+    const std::wstring dir = appdata_dir() + L"\\BambuGcodeTuner";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    return dir + L"\\float.ini";
+}
+
+static void float_save_settings()
+{
+    if (!g_float_hwnd) return;
+    const int idx = (int)SendMessageW(GetDlgItem(g_float_hwnd, IDC_F_COMBO), CB_GETCURSEL, 0, 0);
+    wchar_t num[32];
+    swprintf(num, 32, L"%ld", g_dock_dx);
+    WritePrivateProfileStringW(L"float", L"machine",
+        (idx >= 0 && idx < (int)g_machines.size()) ? g_machines[idx].display.c_str() : L"",
+        float_settings_path().c_str());
+    WritePrivateProfileStringW(L"float", L"dx", num, float_settings_path().c_str());
+    swprintf(num, 32, L"%ld", g_dock_dy);
+    WritePrivateProfileStringW(L"float", L"dy", num, float_settings_path().c_str());
+}
+
+static BOOL CALLBACK float_enum_proc(HWND hwnd, LPARAM lp)
+{
+    if (!IsWindowVisible(hwnd)) return TRUE;
+    if (GetWindowLongW(hwnd, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) return TRUE;
+    if (GetWindow(hwnd, GW_OWNER) != nullptr) return TRUE;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (pid != g_studio_pid) return TRUE;
+    wchar_t title[256] = {};
+    GetWindowTextW(hwnd, title, 256);
+    if (!title[0]) return TRUE;
+    *(HWND*)lp = hwnd;
+    return FALSE;
+}
+
+static bool find_studio_window()
+{
+    g_studio_pid = 0;
+    g_studio_hwnd = nullptr;
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap == INVALID_HANDLE_VALUE) return false;
+    PROCESSENTRY32W pe = { sizeof(pe) };
+    bool found = false;
+    if (Process32FirstW(snap, &pe)) {
+        do {
+            std::wstring name(pe.szExeFile);
+            std::transform(name.begin(), name.end(), name.begin(), ::towlower);
+            if (name == L"bambu-studio.exe" || name == L"bambustudio.exe") {
+                g_studio_pid = pe.th32ProcessID;
+                found = true;
+                break;
+            }
+        } while (Process32NextW(snap, &pe));
+    }
+    CloseHandle(snap);
+    if (!found) return false;
+    EnumWindows(float_enum_proc, (LPARAM)&g_studio_hwnd);
+    return g_studio_hwnd != nullptr;
+}
+
+static void float_set_status(const std::wstring& s, bool hold = false)
+{
+    g_status_msg = s;
+    g_status_hold = hold ? 20 : 0;   // 临时提示停留 ~10 秒
+    if (g_float_hwnd)
+        SetWindowTextW(GetDlgItem(g_float_hwnd, IDC_F_STATUS), s.c_str());
+}
+
+// 定位：吸附 Studio 窗口右上外侧；放不下时翻到左侧；Studio 最大化时贴屏幕右缘；
+// Studio 最小化时隐藏面板；没有 Studio 时停靠在屏幕右上角。
+static void float_position()
+{
+    if (!g_float_hwnd) return;
+    const bool have = find_studio_window();
+    RECT fr;
+    GetWindowRect(g_float_hwnd, &fr);
+    const int w = fr.right - fr.left;
+    const int h = fr.bottom - fr.top;
+
+    const bool hold = g_status_hold > 0;
+    if (hold) --g_status_hold;
+
+    if (!have) {
+        RECT wa;
+        SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0);
+        SetWindowPos(g_float_hwnd, HWND_TOPMOST, wa.right - w - 8, wa.top + 60, 0, 0,
+                     SWP_NOSIZE | SWP_NOACTIVATE);
+        ShowWindow(g_float_hwnd, SW_SHOWNOACTIVATE);
+        if (!hold) float_set_status(tr(T_F_NO_STUDIO));
+        return;
+    }
+    if (IsIconic(g_studio_hwnd)) {
+        ShowWindow(g_float_hwnd, SW_HIDE);
+        return;
+    }
+
+    RECT sr, wa;
+    GetWindowRect(g_studio_hwnd, &sr);
+    MONITORINFO mi = { sizeof(mi) };
+    GetMonitorInfoW(MonitorFromWindow(g_studio_hwnd, MONITOR_DEFAULTTONEAREST), &mi);
+    wa = mi.rcWork;
+
+    int x, y;
+    if (sr.right >= wa.right && sr.left <= wa.left) {   // Studio 最大化：贴屏幕右缘内侧
+        x = wa.right - w - 8;
+        y = wa.top + 60;
+    } else {
+        x = sr.right + g_dock_dx;
+        y = sr.top + g_dock_dy;
+        if (x + w > wa.right) x = sr.left - w - 8;      // 右侧放不下 → 吸附左缘
+        if (y < wa.top) y = wa.top;
+        if (y + h > wa.bottom) y = wa.bottom - h;
+        if (x < wa.left) x = wa.left;
+    }
+    SetWindowPos(g_float_hwnd, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+    ShowWindow(g_float_hwnd, SW_SHOWNOACTIVATE);
+    if (!hold) float_set_status(tr(T_F_STUDIO_ON));
+}
+
+static MachineInfo* float_machine()
+{
+    if (!g_float_hwnd) return nullptr;
+    const int idx = (int)SendMessageW(GetDlgItem(g_float_hwnd, IDC_F_COMBO), CB_GETCURSEL, 0, 0);
+    if (idx < 0 || idx >= (int)g_machines.size()) return nullptr;
+    return &g_machines[idx];
+}
+
+static void float_sync_checkboxes()
+{
+    MachineInfo* m = float_machine();
+    const struct { int id; const char* key; } rows[] = {
+        { IDC_F_CHK_FLOW, "gcode_flow_cali" },
+        { IDC_F_CHK_BED,  "gcode_bed_leveling" },
+        { IDC_F_CHK_VIBE, "gcode_vibration_check" },
+    };
+    for (int i = 0; i < 3; ++i) {
+        HWND chk = GetDlgItem(g_float_hwnd, rows[i].id);
+        if (!m || m->st.find(rows[i].key) == m->st.end()) {
+            EnableWindow(chk, FALSE);
+            CheckDlgButton(g_float_hwnd, rows[i].id, BST_UNCHECKED);
+        } else {
+            EnableWindow(chk, TRUE);
+            CheckDlgButton(g_float_hwnd, rows[i].id, m->st.at(rows[i].key) ? BST_CHECKED : BST_UNCHECKED);
+        }
+    }
+    EnableWindow(GetDlgItem(g_float_hwnd, IDC_F_APPLY),   m != nullptr);
+    EnableWindow(GetDlgItem(g_float_hwnd, IDC_F_RESTORE), m != nullptr);
+}
+
+static void float_reload_state()
+{
+    MachineInfo* m = float_machine();
+    if (m) {
+        std::string gcode;
+        if (Slic3r::GUI::start_gcode_tuner::read_gcode_from_json(m->path_u8, gcode))
+            m->st = Slic3r::GUI::start_gcode_tuner::state(gcode);
+    }
+    float_sync_checkboxes();
+}
+
+// Studio 在跑时：询问用户是否关闭它（发送 WM_CLOSE，未保存作业由 Studio 自己提示）
+static bool ensure_studio_closed()
+{
+    if (!studio_running()) return true;
+    if (MessageBoxW(g_float_hwnd, tr(T_F_CONFIRM_CLOSE).c_str(), tr(T_F_TITLE).c_str(),
+                    MB_YESNO | MB_ICONQUESTION | MB_TOPMOST) != IDYES)
+        return false;
+    find_studio_window();
+    if (g_studio_hwnd) PostMessageW(g_studio_hwnd, WM_CLOSE, 0, 0);
+    for (int i = 0; i < 150 && studio_running(); ++i) {   // 最多等 60 秒，期间保持界面响应
+        MSG msg;
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        Sleep(400);
+    }
+    if (studio_running()) {
+        MessageBoxW(g_float_hwnd, tr(T_F_CLOSE_TIMEOUT).c_str(), tr(T_F_TITLE).c_str(),
+                    MB_OK | MB_ICONWARNING | MB_TOPMOST);
+        return false;
+    }
+    return true;
+}
+
+static void float_on_apply()
+{
+    MachineInfo* m = float_machine();
+    if (!m) return;
+    if (!ensure_studio_closed()) return;
+
+    std::map<std::string, bool> want;
+    want["gcode_flow_cali"]       = IsDlgButtonChecked(g_float_hwnd, IDC_F_CHK_FLOW) == BST_CHECKED;
+    want["gcode_bed_leveling"]    = IsDlgButtonChecked(g_float_hwnd, IDC_F_CHK_BED)  == BST_CHECKED;
+    want["gcode_vibration_check"] = IsDlgButtonChecked(g_float_hwnd, IDC_F_CHK_VIBE) == BST_CHECKED;
+
+    float_set_status(tr(T_F_APPLYING));
+    const auto r = Slic3r::GUI::start_gcode_tuner::write_preset(m->path_u8, want);
+    if (!r.ok)           float_set_status(tr(T_F_FAIL) + utf8_to_w(r.error), true);
+    else if (!r.changed) float_set_status(tr(T_F_OKNC), true);
+    else                 float_set_status(tr(T_F_APPLIED), true);
+    g_float_dirty = false;
+    float_reload_state();
+}
+
+static void float_on_restore()
+{
+    MachineInfo* m = float_machine();
+    if (!m) return;
+    const std::wstring bak = m->path_w + L".capbak";
+    if (GetFileAttributesW(bak.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        float_set_status(tr(T_F_NO_BACKUP), true);
+        return;
+    }
+    if (!ensure_studio_closed()) return;
+    float_set_status(tr(T_F_RESTORING));
+    if (CopyFileW(bak.c_str(), m->path_w.c_str(), FALSE))
+        float_set_status(tr(T_F_RESTORED), true);
+    else
+        float_set_status(tr(T_F_FAIL) + std::to_wstring(GetLastError()), true);
+    g_float_dirty = false;
+    float_reload_state();
+}
+
+static LRESULT CALLBACK float_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    switch (msg) {
+    case WM_CREATE: {
+        g_float_hwnd = hwnd;
+        g_font = (HFONT)GetStockObject(DEFAULT_GUI_FONT);
+        auto make = [&](const wchar_t* cls, const wchar_t* text, DWORD style, int x, int y, int w, int h, int id) {
+            HWND c = CreateWindowExW(0, cls, text, WS_CHILD | WS_VISIBLE | style,
+                                     x, y, w, h, hwnd, (HMENU)(INT_PTR)id, nullptr, nullptr);
+            SendMessageW(c, WM_SETFONT, (WPARAM)g_font, TRUE);
+            return c;
+        };
+        make(L"COMBOBOX", nullptr, CBS_DROPDOWNLIST | WS_VSCROLL, 10, 10, 230, 200, IDC_F_COMBO);
+        make(L"BUTTON", TR_U(T_F_FLOW), BS_AUTOCHECKBOX, 10, 44, 230, 20, IDC_F_CHK_FLOW);
+        make(L"BUTTON", TR_U(T_F_BED),  BS_AUTOCHECKBOX, 10, 66, 230, 20, IDC_F_CHK_BED);
+        make(L"BUTTON", TR_U(T_F_VIBE), BS_AUTOCHECKBOX, 10, 88, 230, 20, IDC_F_CHK_VIBE);
+        make(L"BUTTON", TR_U(T_F_APPLY),   BS_PUSHBUTTON, 10, 112, 112, 26, IDC_F_APPLY);
+        make(L"BUTTON", TR_U(T_F_RESTORE), BS_PUSHBUTTON, 128, 112, 112, 26, IDC_F_RESTORE);
+        make(L"STATIC", L"", 0, 10, 146, 230, 44, IDC_F_STATUS);
+
+        if (g_machines.empty()) scan_machines();
+        HWND combo = GetDlgItem(hwnd, IDC_F_COMBO);
+        for (const auto& mc : g_machines)
+            SendMessageW(combo, CB_ADDSTRING, 0, (LPARAM)mc.display.c_str());
+
+        const std::wstring ini = float_settings_path();
+        wchar_t prev[256] = {};
+        GetPrivateProfileStringW(L"float", L"machine", L"", prev, 256, ini.c_str());
+        g_dock_dx = GetPrivateProfileIntW(L"float", L"dx", 12, ini.c_str());
+        g_dock_dy = GetPrivateProfileIntW(L"float", L"dy", 12, ini.c_str());
+
+        if (g_machines.empty()) {
+            float_set_status(tr(T_F_NO_MACHINE));
+        } else {
+            int idx = 0;
+            if (prev[0]) {
+                for (int i = 0; i < (int)g_machines.size(); ++i)
+                    if (_wcsicmp(g_machines[i].display.c_str(), prev) == 0) { idx = i; break; }
+            }
+            SendMessageW(combo, CB_SETCURSEL, idx, 0);
+            float_reload_state();
+        }
+        SetTimer(hwnd, 1, 500, nullptr);
+        return 0;
+    }
+    case WM_TIMER:
+        ++g_tick;
+        float_position();
+        if (!g_float_dirty && (g_tick % 4) == 2) float_reload_state();
+        return 0;
+    case WM_COMMAND: {
+        const int id   = LOWORD(wp);
+        const int code = HIWORD(wp);
+        if (id == IDC_F_COMBO && code == CBN_SELCHANGE) {
+            g_float_dirty = false;
+            float_reload_state();
+            float_save_settings();
+        }
+        else if (id == IDC_F_APPLY && code == BN_CLICKED)   float_on_apply();
+        else if (id == IDC_F_RESTORE && code == BN_CLICKED) float_on_restore();
+        else if ((id == IDC_F_CHK_FLOW || id == IDC_F_CHK_BED || id == IDC_F_CHK_VIBE) && code == BN_CLICKED)
+            g_float_dirty = true;
+        return 0;
+    }
+    case WM_NCLBUTTONDOWN:
+        // 记录"用户在拖标题栏"，WM_EXITSIZEMOVE 只有在这种情况下才更新吸附偏移
+        if (wp == HTCAPTION) g_user_dragging = true;
+        break;
+    case WM_EXITSIZEMOVE: {
+        if (!g_user_dragging) return 0;   // 过滤程序自身移动/显示引发的假事件
+        g_user_dragging = false;
+        // 手动拖动后：把新位置记为吸附偏移
+        if (find_studio_window() && !IsIconic(g_studio_hwnd)) {
+            RECT sr, fr;
+            GetWindowRect(g_studio_hwnd, &sr);
+            GetWindowRect(hwnd, &fr);
+            g_dock_dx = fr.left - sr.right;
+            g_dock_dy = fr.top - sr.top;
+            float_save_settings();
+        }
+        return 0;
+    }
+    case WM_DESTROY:
+        KillTimer(hwnd, 1);
+        float_save_settings();
+        g_float_hwnd = nullptr;
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+static void open_float_window(HINSTANCE hInst)
+{
+    if (g_float_hwnd) {
+        SetForegroundWindow(g_float_hwnd);
+        return;
+    }
+    WNDCLASSW wc = {};
+    wc.lpfnWndProc   = float_wnd_proc;
+    wc.hInstance     = hInst;
+    wc.hCursor       = LoadCursor(nullptr, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    wc.lpszClassName = L"BambuGcodeTunerFloat";
+    RegisterClassW(&wc);
+
+    RECT rc = { 0, 0, 250, 200 };
+    AdjustWindowRectEx(&rc, WS_POPUP | WS_CAPTION | WS_SYSMENU, FALSE,
+                       WS_EX_TOPMOST | WS_EX_TOOLWINDOW);
+    CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, wc.lpszClassName, tr(T_F_TITLE).c_str(),
+                    WS_POPUP | WS_CAPTION | WS_SYSMENU,
+                    CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left, rc.bottom - rc.top,
+                    nullptr, nullptr, hInst, nullptr);
+    ShowWindow(g_float_hwnd, SW_SHOWNOACTIVATE);
 }
 
 // ------------------------------- CLI 模式 ---------------------------------
@@ -531,21 +927,44 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR cmdline, int show)
     INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_STANDARD_CLASSES };
     InitCommonControlsEx(&icc);
 
+    // 单实例：已有运行实例时把它带到前台，直接退出
+    HANDLE mutex = CreateMutexW(nullptr, TRUE, L"BambuGcodeTunerSingleInstance");
+    if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
+        HWND ex = FindWindowW(L"BambuGcodeTunerFloat", nullptr);
+        if (!ex) ex = FindWindowW(L"BambuGcodeTunerStandalone", nullptr);
+        if (ex) {
+            if (IsIconic(ex)) ShowWindow(ex, SW_RESTORE);
+            SetForegroundWindow(ex);
+        }
+        CloseHandle(mutex);
+        return 0;
+    }
+
+    // --float：只启动悬浮面板（不开主窗口）
+    bool want_float = false;
+    for (const auto& a : args)
+        if (a == L"--float") { want_float = true; break; }
+
     WNDCLASSW wc = {};
-    wc.lpfnWndProc   = wnd_proc;
     wc.hInstance     = hInst;
     wc.hCursor       = LoadCursor(nullptr, IDC_ARROW);
     wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
-    wc.lpszClassName = L"BambuGcodeTunerStandalone";
-    RegisterClassW(&wc);
 
-    const std::wstring title = tr(T_TITLE);
-    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, title.c_str(),
-                                WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
-                                CW_USEDEFAULT, CW_USEDEFAULT, 530, 450,
-                                nullptr, nullptr, hInst, nullptr);
-    ShowWindow(hwnd, show);
-    UpdateWindow(hwnd);
+    if (want_float) {
+        open_float_window(hInst);
+    } else {
+        wc.lpfnWndProc   = wnd_proc;
+        wc.lpszClassName = L"BambuGcodeTunerStandalone";
+        RegisterClassW(&wc);
+
+        const std::wstring title = tr(T_TITLE);
+        HWND hwnd = CreateWindowExW(0, wc.lpszClassName, title.c_str(),
+                                    WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
+                                    CW_USEDEFAULT, CW_USEDEFAULT, 530, 450,
+                                    nullptr, nullptr, hInst, nullptr);
+        ShowWindow(hwnd, show);
+        UpdateWindow(hwnd);
+    }
 
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0)) {
