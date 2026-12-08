@@ -41,6 +41,7 @@ The installer ships in two languages; the DLL is one language-adaptive build (sh
 
 - Three switches: **Flow Calibration** (M983/M984), **Bed Leveling** (G29 A1+M500) — effective on models whose start G-code contains those blocks (A1 / A1 mini); **Startup Vibration Check** (M970/M974 excitation sweep) — effective on **all models** via line-level matching. 三个开关：流量校准、热床调平（按机型显示，A1 / A1 mini 有这两段）；开机震动校准按指令行匹配，**全部机型通用**。
 - When the current machine preset contains a section this tool controls, the send-print dialog **hides the official no-op checkboxes** — no more duplicated switch sets. 当前机器预设里存在本工具接管的段时，发送打印对话框会自动隐藏官方对应的无效勾选，不再出现两套开关。
+- Turning the vibration check off also drops the redundant re-home right after the sweep (`G28 X ; re-home XY`, present in 22 machine templates) while keeping the initial homing. 关闭震动校准时连带去掉扫描后那次多余的补救归零（22 个机型模板里有这行），起始归零保留。
 - Flow Calibration / Bed Leveling (and the retired Purge Line) are force-restored to "on" on every Studio startup; the vibration switch respects your last choice. 流量校准、热床调平（及老版本的校准线）每次启动强制恢复打开；震动校准尊重你上次的选择。
 - Turning Bed Leveling or the vibration check off pops a confirmation dialog first (risk notice / degraded-calibration notice). 关闭热床调平弹风险确认框、关闭震动校准弹提示框（机器近期移动过/调过皮带会提醒）。
 - Installer: forced-read disclaimer; hard blocks on missing Studio / version mismatch; DLL version resource + manifest SHA256 fallback verification; one-click restore (automatic `.official.bak`). 安装器：免责声明强制阅读；未装 Studio / 版本不一致硬阻断；DLL 版本资源 + 清单降级校验；一键还原官方 DLL。

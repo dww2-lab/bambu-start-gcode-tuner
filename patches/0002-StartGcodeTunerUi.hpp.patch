@@ -1,7 +1,7 @@
 new file mode 100644
 --- /dev/null
 +++ b/src/slic3r/GUI/StartGcodeTunerUi.hpp
-@@ -0,0 +1,122 @@
+@@ -0,0 +1,129 @@
 +#ifndef slic3r_GUI_StartGcodeTunerUi_hpp_
 +#define slic3r_GUI_StartGcodeTunerUi_hpp_
 +
@@ -93,6 +93,10 @@ new file mode 100644
 +        "This will comment out the M970/M974 vibration sweep in machine_start_gcode,\n"
 +        "so the printer skips the loud shaking test before each print.\n"
 +        "\n"
++        "The re-home right after the sweep (G28 X ; re-home XY) is removed as well -\n"
++        "it only exists to correct the toolhead after the sweep. The initial homing\n"
++        "and all other moves are kept.\n"
++        "\n"
 +        "Vibration compensation during printing stays enabled and uses the values\n"
 +        "saved from the last check. Print quality may degrade if recently:\n"
 +        "\n"
@@ -103,6 +107,9 @@ new file mode 100644
 +        "Disable the startup vibration check anyway?",
 +        "将要注释掉 machine_start_gcode 里的 M970/M974 激振扫描，\n"
 +        "每次打印前不再做那段剧烈抖动的振动测试。\n"
++        "\n"
++        "扫描之后那次「校正归零」（G28 X ; re-home XY）也会一并去掉——它只为\n"
++        "校正扫描甩动后的位置而存在；起始归零和其他移动指令全部保留。\n"
 +        "\n"
 +        "打印过程中的振动补偿仍然开启，沿用上一次校准保存的参数。\n"
 +        "如果最近出现过以下情况，打印质量可能变差（振纹变重）：\n"

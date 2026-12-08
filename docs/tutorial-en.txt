@@ -19,7 +19,10 @@ This tool adds a collapsible "Start G-code" section to the Bambu Studio
   Bambu Studio offers no switch to turn it off. This tool comments out
   only those sweep lines - homing, material switch and every other step
   stay intact, and vibration compensation during printing (M975) is
-  untouched and still uses the last saved calibration.
+  untouched and still uses the last saved calibration. Turning the sweep
+  off also removes the re-home that follows it (G28 X ; re-home XY): it
+  only exists to correct the toolhead after the sweep, so with no sweep
+  it is a pointless extra trip to the endstop. The initial homing stays.
 
 How it works: the G-code sections are commented out line by line with
 markers, and can be fully restored at any time. Only one string in the

@@ -1,7 +1,7 @@
 new file mode 100644
 --- /dev/null
 +++ b/src/slic3r/GUI/StartGcodeTuner.hpp
-@@ -0,0 +1,528 @@
+@@ -0,0 +1,588 @@
 +#ifndef slic3r_GUI_StartGcodeTuner_hpp_
 +#define slic3r_GUI_StartGcodeTuner_hpp_
 +
@@ -39,6 +39,9 @@ new file mode 100644
 +    bool                     force_on = true;  // 启动时是否强制恢复为打开
 +    bool                     line_based = false;    // 行级定位：直接匹配指令行，不依赖 M622 / 注释标记
 +    std::vector<std::string> line_prefixes;   // line_based 时的目标指令前缀
++    // 关闭该段时是否连带注释掉"扫描后的补救归零"（G28 X ; re-home XY）。
++    // 详见 cap_post_scan_rehome() 的说明。只对 line_based 段有意义。
++    bool                     cap_post_scan_rehome = false;
 +};
 +
 +// 注意 markers 为空时绝不能走块级定位（否则空 marker 会命中所有 M622 块），
@@ -58,7 +61,13 @@ new file mode 100644
 +        // 指令，因此按指令行定位最稳、全机型通用。只注释这几行，移动/归位/换料
 +        // 流程全部保留。M975（打印中振动补偿）不动——它不发声，关掉反而影响
 +        // 打印质量。force_on=false：关它是降噪偏好，尊重用户的选择，不强制恢复。
-+        {"gcode_vibration_check", {}, false, true, {"M970", "M974"}},
++        //
++        // 末位 cap_post_scan_rehome=true：扫描关掉后，紧跟其后的 "G28 X ; re-home XY"
++        // （扫描甩动后的校正归零）就只剩一个多余动作——工具头根本没动过，X 仍是
++        // 起始处归零的有效值。留着会让用户多听/多看一次顶限位，所以连带注释掉。
++        // 移动指令（G1 F30000 / G1 X.. Y..）保留：那是把工具头送到停放位，后续
++        // 擦嘴流程依赖这个位置。
++        {"gcode_vibration_check", {}, false, true, {"M970", "M974"}, true},
 +    };
 +    return s;
 +}
@@ -166,6 +175,55 @@ new file mode 100644
 +// 行级段的关闭标记直接嵌在行首：;@@CAP-OFF <key>;M974 ...
 +inline std::string off_line_prefix(const std::string& key) { return ";@@CAP-OFF " + key + ";"; }
 +
++// ---- 扫描后的「补救归零」----------------------------------------------------
++//
++// 官方机械检查块的形状（22 个机型一致）：
++//     M975 S1
++//     G1 F30000
++//     G1 X<停放位 X> Y<停放位 Y>
++//     G28 X ; re-home XY      <-- 激振扫描把工具头甩过，怕失步，重新归零校正
++//
++// 扫描（M970/M974）被注释掉之后，工具头根本没被甩动，X 仍是起始处 G28 得到的有效
++// 值，这次重归零就成了纯粹的冗余动作——听感上就是"多顶了一次限位"。用户实测反馈
++// 的"好像会做两次归零"就是它：起始一次 + 扫描后一次，后者本是为扫描服务的。
++//
++// 机型覆盖情况（仓库里离线扫过全部 31 个模板）：
++//   · 有这行（22 个）：A1、A1 mini、P1P×4、P1S×4、X1×4、X1 Carbon×4、X1E×4
++//   · 没有这行（9 个）：A2L、H2C、H2D、H2D Pro、H2S、H3C、P2S、P3C、X2D
++//     —— 它们的机械检查块结构不同，本来就没有这次补救归零，找不到目标就不动。
++//
++// 定位只认三件事：① 在最后一条扫描指令之后；② 行首是 G28 X；③ 行内带 re-home
++// 注释。因此不会误伤起始处那条 G28 X（它没有 re-home 注释），也不依赖各机型
++// 互相矛盾的块标记。
++//
++// 还原靠 set_one() 里通用的"去掉前缀"逻辑（前缀可能出现在任意位置），所以开关
++// 往返是逐字节可逆的。
++inline bool cap_post_scan_rehome(std::vector<std::string>& lines, const std::string& prefix)
++{
++    const int n         = (int) lines.size();
++    int       last_scan = -1;
++    for (int i = 0; i < n; ++i) {
++        std::string t = trim(lines[i]);
++        if (starts_with(t, prefix)) t = trim(t.substr(prefix.size())); // 已标过的也算扫描行
++        if (t.empty() || t[0] == ';') continue;
++        if (starts_with(t, "M970") || starts_with(t, "M974")) last_scan = i;
++    }
++    if (last_scan < 0) return false; // 模板里没有激振扫描行，不动任何东西
++
++    // 实测各机型偏移 4~5 行；窗口给到 12 行留余量，又不会跨出机械检查块
++    for (int i = last_scan + 1; i < n && i <= last_scan + 12; ++i) {
++        const std::string t = trim(lines[i]);
++        if (t.empty()) continue;
++        if (starts_with(t, prefix)) return false; // 已经标过：幂等，别加第二层前缀
++        if (t[0] == ';') continue;                // 本来就是注释，跳过
++        if (!starts_with(t, "G28 X")) continue;
++        if (lines[i].find("re-home") == std::string::npos) continue;
++        lines[i] = prefix + lines[i];
++        return true;
++    }
++    return false;
++}
++
 +// 判断各段的状态。true=代码在（开），false=已被注释（关），不存在则不出现在 map 里
 +inline std::map<std::string, bool> state(const std::string& gcode)
 +{
@@ -205,6 +263,8 @@ new file mode 100644
 +            for (auto& l : lines) {
 +                if (is_target_command_line(l, seg)) { l = prefix + l; any = true; }
 +            }
++            // 连带处理扫描后的补救归零（只有 vibration_check 这一段开启了该行为）
++            if (seg.cap_post_scan_rehome && cap_post_scan_rehome(lines, prefix)) any = true;
 +            if (any) changed = true;
 +            return true;
 +        }
