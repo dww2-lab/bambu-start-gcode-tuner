@@ -76,8 +76,8 @@ static const Tr T_VIBE         = {"Startup Vibration Check (M970/M974)",        
 static const Tr T_APPLY        = {"Apply",                                       "应用"};
 static const Tr T_RESTORE      = {"Restore backup",                              "还原备份"};
 static const Tr T_REFRESH      = {"Refresh",                                     "刷新"};
-static const Tr T_WARN_STUDIO  = {"[!] Bambu Studio is running. Close it first - it caches presets in memory and may overwrite your changes on exit.",
-                                  "[!] 检测到 Bambu Studio 正在运行。请先完全退出——它在内存里缓存预设，退出时可能把你的修改覆盖掉。"};
+static const Tr T_WARN_STUDIO  = {"[i] Bambu Studio is running. Writes are safe (presets are not overwritten on exit), but Studio keeps presets in memory, so a restart is needed for changes to take effect.",
+                                  "[i] 检测到 Bambu Studio 正在运行。写入是安全的（Studio 退出时不会覆盖预设），但 Studio 内存里仍是旧设置，需重启后生效。"};
 static const Tr T_OK_STUDIO    = {"Bambu Studio is not running.",                "Bambu Studio 未运行。"};
 static const Tr T_NO_DATADIR   = {"Bambu Studio preset folder not found. Please install and run Bambu Studio once first.\r\nExpected: %APPDATA%\\BambuStudio\\system\\BBL\\machine\r\n(or pass --datadir \"<path>\")",
                                   "未找到 Bambu Studio 预设目录。请先安装并运行一次 Bambu Studio。\r\n预期位置：%APPDATA%\\BambuStudio\\system\\BBL\\machine\r\n（或用 --datadir \"<路径>\" 指定）"};
@@ -97,8 +97,16 @@ static const Tr T_MISSING_SEGS = {" (sections not present on this model are disa
 static const Tr T_S_ON         = {"on",                                          "开"};
 static const Tr T_S_OFF        = {"OFF",                                         "关"};
 static const Tr T_S_NA         = {"n/a",                                         "无此段"};
-static const Tr T_STUDIO_RUNNING = {"[BLOCKED] close Bambu Studio first.",       "【已阻止】请先退出 Bambu Studio。"};
+static const Tr T_STUDIO_RUNNING = {"Studio running: write is safe, but it only takes effect after Studio restarts.", "Studio 运行中：可以安全写入，但需重启 Studio 后生效。"};
 static const Tr T_OPEN_FLOAT   = {"Float panel (dock to Studio)", "悬浮面板（吸附 Studio）"};
+static const Tr T_LIVE_NOTE    = {"[i] Bambu Studio is running. The file is rewritten safely; a restart is needed for it to take effect (Studio keeps presets in memory).",
+                                  "[i] 检测到 Bambu Studio 正在运行。写入是安全的（Studio 退出时不会覆盖预设文件），但 Studio 内存里仍是旧设置，需重启才生效。"};
+static const Tr T_ASK_RESTART  = {"Applied. Restart Bambu Studio now to take effect?\r\n(Unsaved jobs will prompt to save; Cancel keeps the file change for your next launch.)",
+                                  "已应用。现在重启 Bambu Studio 使其生效？\r\n（未保存的作业会提示保存；点「否」则改动保留，下次启动时生效。）"};
+static const Tr T_RESTARTING   = {"Restarting Bambu Studio...",         "正在重启 Bambu Studio…"};
+static const Tr T_RESTART_OK   = {"Bambu Studio restarted with the new settings.", "Bambu Studio 已用新设置重启。"};
+static const Tr T_RESTART_FAIL = {"Could not restart Bambu Studio. Start it manually.", "无法自动重启 Bambu Studio，请手动启动。"};
+static const Tr T_NO_EXE       = {"Bambu Studio executable not found. Start it manually.", "找不到 Bambu Studio 可执行文件，请手动启动。"};
 
 // ---- 悬浮面板 ----
 static const Tr T_F_TITLE         = {"Calibration Panel",              "校准面板"};
@@ -117,8 +125,8 @@ static const Tr T_F_FAIL          = {"Failed: ",                       "失败�
 static const Tr T_F_RESTORING     = {"Restoring factory template...",  "正在还原出厂模板…"};
 static const Tr T_F_RESTORED      = {"Factory template restored.",     "已还原出厂模板。"};
 static const Tr T_F_NO_BACKUP     = {"No backup (never modified).",    "无备份（从未修改过）。"};
-static const Tr T_F_CONFIRM_CLOSE = {"Bambu Studio is running. Close it and apply?\n(Unsaved jobs will prompt to save)", "检测到 Bambu Studio 正在运行。关闭它并应用？\n（未保存的作业会提示保存）"};
-static const Tr T_F_CLOSE_TIMEOUT = {"Bambu Studio did not exit in time. Cancelled.", "Bambu Studio 未在限时内退出，已取消。"};
+static const Tr T_F_CONFIRM_CLOSE = {"Restart Bambu Studio now to apply the new settings?\n(Unsaved jobs will prompt to save)", "现在重启 Bambu Studio 使新设置生效？\n（未保存的作业会提示保存）"};
+static const Tr T_F_CLOSE_TIMEOUT = {"Bambu Studio did not exit in time. Cancelled the restart.", "Bambu Studio 未在限时内退出，已取消重启。"};
 static const Tr T_F_NO_MACHINE    = {"No templates found. Run Bambu Studio once first.", "未找到模板。请先运行一次 Bambu Studio。"};
 
 // ------------------------------- 全局状态 ---------------------------------
@@ -140,6 +148,7 @@ static std::vector<MachineInfo> g_machines;
 static HWND   g_float_hwnd   = nullptr;
 static DWORD  g_studio_pid   = 0;
 static HWND   g_studio_hwnd  = nullptr;
+static std::wstring g_studio_exe;   // Studio 可执行文件全路径（用于自动重启）
 static LONG   g_dock_dx      = 12;    // 面板相对 Studio 窗口右上角的吸附偏移
 static LONG   g_dock_dy      = 12;
 static bool   g_float_dirty  = false; // 用户改了勾选但未应用时，定时器不回写
@@ -254,8 +263,9 @@ static void refresh_machine_ui()
     SetWindowTextW(GetDlgItem(g_hwnd, IDC_WARN), studio ? TR_U(T_WARN_STUDIO) : TR_U(T_OK_STUDIO));
 
     const bool have = m != nullptr;
-    EnableWindow(GetDlgItem(g_hwnd, IDC_APPLY),   have && !studio);
-    EnableWindow(GetDlgItem(g_hwnd, IDC_RESTORE), have && !studio);
+    // 运行中也可写入（源码确认 OnExit 不写预设），只是需重启生效
+    EnableWindow(GetDlgItem(g_hwnd, IDC_APPLY),   have);
+    EnableWindow(GetDlgItem(g_hwnd, IDC_RESTORE), have);
 
     const struct { int id; const char* key; } rows[] = {
         { IDC_CHK_FLOW, "gcode_flow_cali"    },
@@ -305,11 +315,17 @@ static void reload_combo()
     refresh_machine_ui();
 }
 
+// 关闭 / 重启 Studio（定义在悬浮面板一节，主窗口提前引用）
+static bool close_studio_and_wait();
+static bool restart_studio();
+
 static void on_apply()
 {
     MachineInfo* m = current_machine();
     if (!m) return;
-    if (studio_running()) { append_status(std::wstring(L"\r\n") + tr(T_STUDIO_RUNNING)); return; }
+
+    // 运行中也可以安全写入；写完后询问是否立即重启 Studio 生效
+    const bool studio = studio_running();
 
     std::map<std::string, bool> want;
     want["gcode_flow_cali"]      = IsDlgButtonChecked(g_hwnd, IDC_CHK_FLOW) == BST_CHECKED;
@@ -332,14 +348,22 @@ static void on_apply()
     if (Slic3r::GUI::start_gcode_tuner::read_gcode_from_json(m->path_u8, gcode))
         m->st = Slic3r::GUI::start_gcode_tuner::state(gcode);
     refresh_machine_ui();
+
+    if (studio && r.changed) {
+        if (MessageBoxW(g_hwnd, tr(T_ASK_RESTART).c_str(), tr(T_TITLE).c_str(),
+                        MB_YESNO | MB_ICONQUESTION) == IDYES) {
+            append_status(std::wstring(L"\r\n") + tr(T_RESTARTING));
+            append_status(std::wstring(L"\r\n") + tr(restart_studio() ? T_RESTART_OK : T_RESTART_FAIL));
+        }
+    }
 }
 
 static void on_restore()
 {
     MachineInfo* m = current_machine();
     if (!m) return;
-    if (studio_running()) { append_status(std::wstring(L"\r\n") + tr(T_STUDIO_RUNNING)); return; }
 
+    const bool studio = studio_running();
     const std::wstring bak = m->path_w + L".capbak";
     if (GetFileAttributesW(bak.c_str()) == INVALID_FILE_ATTRIBUTES) {
         append_status(std::wstring(L"\r\n") + tr(T_NO_BACKUP));
@@ -352,6 +376,13 @@ static void on_restore()
         if (Slic3r::GUI::start_gcode_tuner::read_gcode_from_json(m->path_u8, gcode))
             m->st = Slic3r::GUI::start_gcode_tuner::state(gcode);
         refresh_machine_ui();
+        if (studio) {
+            if (MessageBoxW(g_hwnd, tr(T_ASK_RESTART).c_str(), tr(T_TITLE).c_str(),
+                            MB_YESNO | MB_ICONQUESTION) == IDYES) {
+                append_status(std::wstring(L"\r\n") + tr(T_RESTARTING));
+                append_status(std::wstring(L"\r\n") + tr(restart_studio() ? T_RESTART_OK : T_RESTART_FAIL));
+            }
+        }
     } else {
         append_status(std::wstring(L"\r\n") + tr(T_RESTORE_FAIL) + std::to_wstring(GetLastError()));
     }
@@ -472,6 +503,14 @@ static bool find_studio_window()
     }
     CloseHandle(snap);
     if (!found) return false;
+    // 记录可执行文件路径（重启时用）
+    HANDLE hp = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, g_studio_pid);
+    if (hp) {
+        wchar_t img[MAX_PATH * 2] = {};
+        DWORD sz = MAX_PATH * 2;
+        if (QueryFullProcessImageNameW(hp, 0, img, &sz)) g_studio_exe = img;
+        CloseHandle(hp);
+    }
     EnumWindows(float_enum_proc, (LPARAM)&g_studio_hwnd);
     return g_studio_hwnd != nullptr;
 }
@@ -576,13 +615,10 @@ static void float_reload_state()
     float_sync_checkboxes();
 }
 
-// Studio 在跑时：询问用户是否关闭它（发送 WM_CLOSE，未保存作业由 Studio 自己提示）
-static bool ensure_studio_closed()
+// 关闭正在运行的 Studio（WM_CLOSE，未保存作业由 Studio 自己提示）；成功返回 true
+static bool close_studio_and_wait()
 {
     if (!studio_running()) return true;
-    if (MessageBoxW(g_float_hwnd, tr(T_F_CONFIRM_CLOSE).c_str(), tr(T_F_TITLE).c_str(),
-                    MB_YESNO | MB_ICONQUESTION | MB_TOPMOST) != IDYES)
-        return false;
     find_studio_window();
     if (g_studio_hwnd) PostMessageW(g_studio_hwnd, WM_CLOSE, 0, 0);
     for (int i = 0; i < 150 && studio_running(); ++i) {   // 最多等 60 秒，期间保持界面响应
@@ -593,19 +629,41 @@ static bool ensure_studio_closed()
         }
         Sleep(400);
     }
+    return !studio_running();
+}
+
+// 关闭（如果还开着）并重新拉起 Studio，让新预设生效
+static bool restart_studio()
+{
     if (studio_running()) {
-        MessageBoxW(g_float_hwnd, tr(T_F_CLOSE_TIMEOUT).c_str(), tr(T_F_TITLE).c_str(),
-                    MB_OK | MB_ICONWARNING | MB_TOPMOST);
+        if (!close_studio_and_wait()) {
+            MessageBoxW(g_float_hwnd ? g_float_hwnd : g_hwnd, tr(T_F_CLOSE_TIMEOUT).c_str(),
+                        tr(T_F_TITLE).c_str(), MB_OK | MB_ICONWARNING);
+            return false;
+        }
+    }
+    if (g_studio_exe.empty()) {
+        const wchar_t* cand[] = {
+            L"C:\\Program Files\\Bambu Studio\\bambu-studio.exe",
+            L"C:\\Program Files (x86)\\Bambu Studio\\bambu-studio.exe",
+        };
+        for (auto c : cand)
+            if (GetFileAttributesW(c) != INVALID_FILE_ATTRIBUTES) { g_studio_exe = c; break; }
+    }
+    if (g_studio_exe.empty()) {
+        MessageBoxW(g_float_hwnd ? g_float_hwnd : g_hwnd, tr(T_NO_EXE).c_str(),
+                    tr(T_F_TITLE).c_str(), MB_OK | MB_ICONWARNING);
         return false;
     }
-    return true;
+    const HINSTANCE r = ShellExecuteW(nullptr, L"open", g_studio_exe.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    return (INT_PTR)r > 32;
 }
 
 static void float_on_apply()
 {
     MachineInfo* m = float_machine();
     if (!m) return;
-    if (!ensure_studio_closed()) return;
+    const bool studio = studio_running();
 
     std::map<std::string, bool> want;
     want["gcode_flow_cali"]       = IsDlgButtonChecked(g_float_hwnd, IDC_F_CHK_FLOW) == BST_CHECKED;
@@ -619,18 +677,27 @@ static void float_on_apply()
     else                 float_set_status(tr(T_F_APPLIED), true);
     g_float_dirty = false;
     float_reload_state();
+
+    // 运行中写入是安全的，只是内存里还是旧设置：询问是否立即重启
+    if (studio && r.ok && r.changed) {
+        if (MessageBoxW(g_float_hwnd, tr(T_F_CONFIRM_CLOSE).c_str(), tr(T_F_TITLE).c_str(),
+                        MB_YESNO | MB_ICONQUESTION | MB_TOPMOST) == IDYES) {
+            float_set_status(tr(T_RESTARTING), true);
+            float_set_status(tr(restart_studio() ? T_RESTART_OK : T_RESTART_FAIL), true);
+        }
+    }
 }
 
 static void float_on_restore()
 {
     MachineInfo* m = float_machine();
     if (!m) return;
+    const bool studio = studio_running();
     const std::wstring bak = m->path_w + L".capbak";
     if (GetFileAttributesW(bak.c_str()) == INVALID_FILE_ATTRIBUTES) {
         float_set_status(tr(T_F_NO_BACKUP), true);
         return;
     }
-    if (!ensure_studio_closed()) return;
     float_set_status(tr(T_F_RESTORING));
     if (CopyFileW(bak.c_str(), m->path_w.c_str(), FALSE))
         float_set_status(tr(T_F_RESTORED), true);
@@ -638,6 +705,14 @@ static void float_on_restore()
         float_set_status(tr(T_F_FAIL) + std::to_wstring(GetLastError()), true);
     g_float_dirty = false;
     float_reload_state();
+
+    if (studio) {
+        if (MessageBoxW(g_float_hwnd, tr(T_F_CONFIRM_CLOSE).c_str(), tr(T_F_TITLE).c_str(),
+                        MB_YESNO | MB_ICONQUESTION | MB_TOPMOST) == IDYES) {
+            float_set_status(tr(T_RESTARTING), true);
+            float_set_status(tr(restart_studio() ? T_RESTART_OK : T_RESTART_FAIL), true);
+        }
+    }
 }
 
 static LRESULT CALLBACK float_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
@@ -755,6 +830,143 @@ static void open_float_window(HINSTANCE hInst)
     ShowWindow(g_float_hwnd, SW_SHOWNOACTIVATE);
 }
 
+// --------------------------- 后处理模式（--pp）-----------------------------
+// Bambu Studio 的「Post-processing scripts」会在切片结束和发送打印前调用：
+//   "C:\...\BambuGcodeTuner.exe" --pp <gcode 全路径>
+// 读取 %APPDATA%\BambuGcodeTuner\pp.ini 的开关，把对应的校准指令行注释掉。
+// 幂等（重复执行不叠加）、只在首层之前动手、任何异常都不影响切片（退出码恒 0）。
+
+static std::wstring pp_ini_path()
+{
+    const std::wstring dir = appdata_dir() + L"\\BambuGcodeTuner";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    return dir + L"\\pp.ini";
+}
+
+static void pp_log(const std::string& s)
+{
+    wchar_t tmp[MAX_PATH] = {};
+    if (GetTempPathW(MAX_PATH, tmp) == 0) return;
+    const std::wstring f = std::wstring(tmp) + L"BambuGcodeTuner.pp.log";
+    HANDLE h = CreateFileW(f.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return;
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    char stamp[64];
+    sprintf(stamp, "[%02d:%02d:%02d.%03d] ", st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
+    const std::string line = std::string(stamp) + s + "\r\n";
+    DWORD n = 0;
+    WriteFile(h, line.data(), (DWORD)line.size(), &n, nullptr);
+    CloseHandle(h);
+}
+
+static bool pp_begins(const std::string& t, const char* p)
+{
+    const size_t n = strlen(p);
+    return t.size() >= n && t.compare(0, n, p) == 0;
+}
+
+static int pp_main(const std::wstring& path_w)
+{
+    using namespace Slic3r::GUI::start_gcode_tuner;
+
+    const std::wstring ini = pp_ini_path();
+    if (GetFileAttributesW(ini.c_str()) == INVALID_FILE_ATTRIBUTES) return 0;   // 未配置：什么都不做
+    if (GetPrivateProfileIntW(L"pp", L"enabled", 1, ini.c_str()) == 0) return 0;
+
+    const bool flow_on = GetPrivateProfileIntW(L"pp", L"flow_on", 1, ini.c_str()) != 0;
+    const bool bed_on  = GetPrivateProfileIntW(L"pp", L"bed_on",  1, ini.c_str()) != 0;
+    const bool vibe_on = GetPrivateProfileIntW(L"pp", L"vibe_on", 1, ini.c_str()) != 0;
+    const bool debug   = GetPrivateProfileIntW(L"pp", L"debug",   0, ini.c_str()) != 0;
+
+    const std::string path_u8 = w_to_utf8(path_w);
+    std::string text;
+    if (!read_text_file(path_u8, text)) { pp_log("pp: read failed: " + path_u8); return 0; }
+
+    auto lines = split_lines(text);
+
+    // 只在起始区（第一层之前）动手，避免误伤后面的正常打印指令
+    int head_end = (int)lines.size();
+    for (int i = 0; i < (int)lines.size(); ++i) {
+        const std::string t = trim(lines[i]);
+        if (t.find(";LAYER_CHANGE") != std::string::npos ||
+            t.find("; CHANGE_LAYER") != std::string::npos ||
+            t.compare(0, 6, ";LAYER") == 0) { head_end = i; break; }
+    }
+
+    // 关：给目标行加 ";@@PP-OFF <tag>;" 前缀（前缀让该行变成注释，下次执行自然跳过）
+    auto cap = [&](const char* tag, bool (*is_target)(const std::string&, bool&), bool& seen) {
+        const std::string prefix = std::string(";@@PP-OFF ") + tag + ";";
+        int n = 0;
+        for (int i = 0; i < head_end; ++i) {
+            std::string& l = lines[i];
+            const std::string t = trim(l);
+            if (t.empty() || t[0] == ';') continue;
+            if (!is_target(t, seen)) continue;
+            l = prefix + l;
+            ++n;
+        }
+        return n;
+    };
+    // 开：去掉我们加过的前缀（切片产物是全新的，这里通常无事可做，但要幂等）
+    auto uncap = [&](const char* tag) {
+        const std::string prefix = std::string(";@@PP-OFF ") + tag + ";";
+        int n = 0;
+        for (auto& l : lines) {
+            const size_t p = l.find(prefix);
+            if (p != std::string::npos) { l.erase(p, prefix.size()); ++n; }
+        }
+        return n;
+    };
+
+    int n_flow = 0, n_bed = 0, n_vibe = 0;
+    if (flow_on) n_flow = -uncap("flow");
+    else {
+        bool seen = false;
+        n_flow = cap("flow", [](const std::string& t, bool&) {
+            return pp_begins(t, "M983 ") || pp_begins(t, "M984 ") ||
+                   pp_begins(t, "M983\t") || pp_begins(t, "M984\t") ||
+                   pp_begins(t, "M983F");
+        }, seen);
+    }
+    if (bed_on) n_bed = -uncap("bed");
+    else {
+        bool seen = false;
+        n_bed = cap("bed", [](const std::string& t, bool& seen_g29) {
+            if (pp_begins(t, "G29 A1")) { seen_g29 = true; return true; }
+            return seen_g29 && (pp_begins(t, "M500 ") || pp_begins(t, "M500;") ||
+                               pp_begins(t, "M500\t") || t == "M500");
+        }, seen);
+    }
+    if (vibe_on) n_vibe = -uncap("vibe");
+    else {
+        bool seen = false;
+        n_vibe = cap("vibe", [](const std::string& t, bool&) {
+            return pp_begins(t, "M970.") || pp_begins(t, "M970 ") ||
+                   pp_begins(t, "M974 ") || pp_begins(t, "M974.");
+        }, seen);
+    }
+
+    char summary[512];
+    sprintf(summary, "pp: flow_on=%d bed_on=%d vibe_on=%d capped flow=%d bed=%d vibe=%d head_end=%d file=%s",
+            (int)flow_on, (int)bed_on, (int)vibe_on, n_flow, n_bed, n_vibe, head_end, path_u8.c_str());
+    pp_log(summary);
+
+    if (n_flow == 0 && n_bed == 0 && n_vibe == 0) return 0;   // 没有实际改动：不写盘
+
+    const std::string out = join_lines(lines);
+    if (!write_text_file(path_u8, out)) { pp_log("pp: write failed: " + path_u8); return 0; }
+
+    if (debug) {
+        wchar_t tmp[MAX_PATH] = {};
+        if (GetTempPathW(MAX_PATH, tmp) > 0) {
+            const std::wstring f = std::wstring(tmp) + L"BambuGcodeTuner.pp.sample.gcode";
+            write_text_file(w_to_utf8(f), out);
+        }
+    }
+    return 0;
+}
+
 // ------------------------------- CLI 模式 ---------------------------------
 
 // 与 GUI 共用同一套扫描/应用/还原逻辑，便于自动化测试：
@@ -831,7 +1043,7 @@ static int cli_main(const std::vector<std::wstring>& argv)
         if (operand_i >= argv.size()) { wprint(L"MACHINE NAME REQUIRED\r\n"); return 1; }
         MachineInfo* m = find_machine(argv[operand_i]);
         if (!m) { wprint(L"MACHINE NOT FOUND\r\n"); return 1; }
-        if (studio_running()) { wprint(L"STUDIO RUNNING - CLOSE IT FIRST\r\n"); return 2; }
+        const bool studio = studio_running();   // 运行中也可写；只是需重启生效
         std::map<std::string, bool> want;
         for (size_t i = operand_i + 1; i + 1 < argv.size(); i += 2) {
             const bool on = _wcsicmp(argv[i + 1].c_str(), L"on") == 0;
@@ -843,6 +1055,7 @@ static int cli_main(const std::vector<std::wstring>& argv)
         if (!r.ok) { wprint(L"FAIL: " + utf8_to_w(r.error) + L"\r\n"); return 3; }
         wprint(r.changed ? L"APPLIED, backup=" + utf8_to_w(r.backup) + L"\r\n"
                          : L"NO CHANGES NEEDED\r\n");
+        if (studio) wprint(L"NOTE: Bambu Studio is running - restart it to take effect.\r\n");
         return 0;
     }
 
@@ -854,7 +1067,7 @@ static int cli_main(const std::vector<std::wstring>& argv)
             m = find_machine(argv[operand_i]);
             if (!m) { wprint(L"MACHINE NOT FOUND\r\n"); return 1; }
         }
-        if (studio_running()) { wprint(L"STUDIO RUNNING - CLOSE IT FIRST\r\n"); return 2; }
+        const bool studio = studio_running();   // 运行中也可还原；只是需重启生效
         int done = 0, skipped = 0;
         for (auto& mi : g_machines) {
             if (!all && mi.display != m->display) continue;
@@ -865,6 +1078,7 @@ static int cli_main(const std::vector<std::wstring>& argv)
         wchar_t line[128];
         swprintf(line, 128, L"RESTORED %d, NO-BACKUP %d\r\n", done, skipped);
         wprint(line);
+        if (studio) wprint(L"NOTE: Bambu Studio is running - restart it to take effect.\r\n");
         return 0;
     }
 
@@ -911,6 +1125,9 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR cmdline, int show)
         args = split_args(cmdline);
         for (size_t i = 0; i + 1 < args.size(); ++i)
             if (_wcsicmp(args[i].c_str(), L"--datadir") == 0) g_datadir = args[i + 1];
+        // --pp <gcode>：后处理模式，由 Bambu Studio 在切片/发送打印前调用
+        for (size_t i = 0; i + 1 < args.size(); ++i)
+            if (args[i] == L"--pp") return pp_main(args[i + 1]);
         bool is_cli = false;
         for (const auto& a : args) {
             if (a == L"--list" || a == L"--set" || a == L"--restore" || a == L"--restore-all") {
