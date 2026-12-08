@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.IO;
 using System.Reflection;
@@ -64,7 +64,7 @@ namespace BambuGcodeTunerSetup
 
             var title = new Label
             {
-                Text = "Bambu Studio 起始 G-code 调参器",
+                Text = "起始 G-code 调参器（适用于 Bambu Studio）",
                 Font = Ui.F2,
                 ForeColor = Ui.Text,
                 AutoSize = true,

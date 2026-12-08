@@ -1,4 +1,4 @@
-# 安装程序（BambuGcodeTunerSetup）
+# 安装程序（StartGcodeTunerSetup）
 
 给本项目做的一个小安装器：**先强制读完免责声明，再检测环境、校验文件、备份、替换、回滚、还原**。
 
@@ -43,7 +43,7 @@ WinForms 的 `TextBox` 没有公开的滚动事件，这里用了三层：
 `disclaimer.txt` 由仓库根目录的 `DISCLAIMER.md` 自动生成：
 
 ```bat
-python installer\tools\md2txt.py DISCLAIMER.md installer\BambuGcodeTunerSetup\disclaimer.txt
+python installer\tools\md2txt.py DISCLAIMER.md installer\StartGcodeTunerSetup\disclaimer.txt
 ```
 
 `build.ps1` 每次构建都会重新生成，所以安装器里显示的文本**不可能**和仓库里的声明不一致。
@@ -103,7 +103,7 @@ python installer\tools\md2txt.py DISCLAIMER.md installer\BambuGcodeTunerSetup\di
 powershell -ExecutionPolicy Bypass -File installer\build.ps1
 ```
 
-产物：`installer\dist\BambuGcodeTunerSetup.exe`
+产物：`installer\dist\StartGcodeTunerSetup.exe`
 
 前置条件：
 
@@ -143,7 +143,7 @@ powershell -ExecutionPolicy Bypass -File installer\build.ps1
 提权重启时，安装器会把自己重新拉起来：
 
 ```bat
-BambuGcodeTunerSetup.exe --elevated --agreed --auto --root "..." --payload "..."
+StartGcodeTunerSetup.exe --elevated --agreed --auto --root "..." --payload "..."
 ```
 
 `--agreed` 是必需的 —— 没有它，提权后的实例仍会显示免责声明，不会直接安装。
@@ -152,10 +152,10 @@ BambuGcodeTunerSetup.exe --elevated --agreed --auto --root "..." --payload "..."
 
 ```bat
 :: 静默安装到非默认目录
-BambuGcodeTunerSetup.exe --quiet --root "D:\Portable\Bambu Studio" --payload "D:\build\BambuStudio.dll" --log setup.log --kill
+StartGcodeTunerSetup.exe --quiet --root "D:\Portable\Bambu Studio" --payload "D:\build\BambuStudio.dll" --log setup.log --kill
 
 :: 静默还原
-BambuGcodeTunerSetup.exe --quiet --restore --root "D:\Portable\Bambu Studio"
+StartGcodeTunerSetup.exe --quiet --restore --root "D:\Portable\Bambu Studio"
 ```
 
 ---
@@ -189,6 +189,6 @@ BambuGcodeTunerSetup.exe --quiet --restore --root "D:\Portable\Bambu Studio"
 
 本安装器是本项目的一部分，遵循 **AGPL-3.0**。
 
-分发 `dist\BambuGcodeTunerSetup.exe` 时，必须同时提供本目录的完整源码；本仓库就是这个形态，所以可以直接分发，但**不要**把它改成"只发 exe"。
+分发 `dist\StartGcodeTunerSetup.exe` 时，必须同时提供本目录的完整源码；本仓库就是这个形态，所以可以直接分发，但**不要**把它改成"只发 exe"。
 
 使用前请阅读 [../DISCLAIMER.md](../DISCLAIMER.md)。

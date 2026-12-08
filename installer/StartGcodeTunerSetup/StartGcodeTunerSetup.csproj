@@ -4,7 +4,8 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net471</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
-    <AssemblyName>BambuGcodeTunerSetup</AssemblyName>
+    <AssemblyName>StartGcodeTunerSetup</AssemblyName>
+    <!-- 内部命名空间沿用旧名，避免逐个改 8 个 .cs 文件的 namespace；用户不可见 -->
     <RootNamespace>BambuGcodeTunerSetup</RootNamespace>
     <LangVersion>7.3</LangVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -12,8 +13,8 @@
     <Version>1.0.0</Version>
     <FileVersion>1.0.0.0</FileVersion>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <AssemblyTitle>Bambu Studio 起始 G-code 调参器 安装程序</AssemblyTitle>
-    <Product>Bambu G-code Tuner Setup</Product>
+    <AssemblyTitle>Start G-code Tuner 安装程序（适用于 Bambu Studio）</AssemblyTitle>
+    <Product>Start G-code Tuner Setup</Product>
     <Company>dww2-lab</Company>
     <Copyright>Copyright (C) 2026 dww2-lab</Copyright>
     <NeutralLanguage>zh-CN</NeutralLanguage>

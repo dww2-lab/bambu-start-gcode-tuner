@@ -17,7 +17,7 @@ import sys
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent   # installer/
-SRC = ROOT / "BambuGcodeTunerSetup"
+SRC = ROOT / "StartGcodeTunerSetup"
 
 # ---------------------------------------------------------------------------
 # EN 翻译表：{文件名: [(行号, [(旧片段, 新片段), ...]), ...]}
@@ -250,7 +250,7 @@ T = {
  ],
  "MainForm.cs": [
   (23,  [("起始 G-code 调参器 安装程序  v", "Start G-code Tuner Setup  v")]),
-  (67,  [("Bambu Studio 起始 G-code 调参器", "Bambu Studio Start G-code Tuner")]),
+  (67,  [("起始 G-code 调参器（适用于 Bambu Studio）", "Start G-code Tuner (for Bambu Studio)")]),
   (77,  [("第三方非官方工具 · 与 Bambu Lab 无任何关联 · 使用前必须完整阅读免责声明",
           "Third-party unofficial tool - Not affiliated with Bambu Lab - Read the disclaimer in full before use")]),
   (87,  [("步骤 1 / 2", "Step 1 / 2")]),
@@ -313,17 +313,17 @@ def main():
     work = ROOT / "build_en"
     if work.exists():
         shutil.rmtree(work)
-    proj_dst = work / "BambuGcodeTunerSetup"
+    proj_dst = work / "StartGcodeTunerSetup"
     shutil.copytree(SRC, proj_dst,
                     ignore=shutil.ignore_patterns("bin", "obj", "disclaimer.txt"))
     # 英文声明顶替内嵌资源
     shutil.copyfile(SRC / "disclaimer-en.txt", proj_dst / "disclaimer.txt")
 
     # csproj 元数据英文化
-    csproj = proj_dst / "BambuGcodeTunerSetup.csproj"
+    csproj = proj_dst / "StartGcodeTunerSetup.csproj"
     t = csproj.read_text(encoding="utf-8")
-    t = t.replace("<AssemblyTitle>Bambu Studio 起始 G-code 调参器 安装程序</AssemblyTitle>",
-                  "<AssemblyTitle>Bambu Studio Start G-code Tuner Setup</AssemblyTitle>")
+    t = t.replace("<AssemblyTitle>Start G-code Tuner 安装程序（适用于 Bambu Studio）</AssemblyTitle>",
+                  "<AssemblyTitle>Start G-code Tuner Setup (for Bambu Studio)</AssemblyTitle>")
     t = t.replace("<NeutralLanguage>zh-CN</NeutralLanguage>",
                   "<NeutralLanguage>en-US</NeutralLanguage>")
     csproj.write_text(t, encoding="utf-8")
@@ -338,8 +338,8 @@ def main():
     subprocess.run(["dotnet", "build", "-c", "Release"], cwd=str(proj_dst), check=True,
                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
-    exe = work / "BambuGcodeTunerSetup" / "bin" / "Release" / "net471" / "BambuGcodeTunerSetup.exe"
-    dst = ROOT / "dist" / "BambuGcodeTunerSetup-EN.exe"
+    exe = work / "StartGcodeTunerSetup" / "bin" / "Release" / "net471" / "StartGcodeTunerSetup.exe"
+    dst = ROOT / "dist" / "StartGcodeTunerSetup-EN.exe"
     shutil.copyfile(exe, dst)
     print("wrote %s (%d bytes)" % (dst, dst.stat().st_size))
     return 0

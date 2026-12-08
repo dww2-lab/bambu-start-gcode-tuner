@@ -9,7 +9,7 @@
 |---|---|
 | Document version | **v2.0** (v1.0 initial release, first published 2026-12-07) |
 | Effective date | 2026-12-07 |
-| Applies to | This repository `bambu-start-gcode-tuner` and all of its derivatives |
+| Applies to | This repository `start-gcode-tuner` and all of its derivatives |
 | Maintainer | dww2-lab (https://github.com/dww2-lab) |
 | Language | This English translation is provided for convenience; **the Chinese version (DISCLAIMER.md) is the sole authoritative text**. In case of any conflict or ambiguity, the Chinese version prevails. |
 | Length | This is a long document. If you intend to use this project, set aside enough time to read it in full. |

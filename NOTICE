@@ -23,10 +23,43 @@ All changes are provided as patches under patches/, as the complete
 corresponding source of the modification, in accordance with AGPL-3.0
 section 5 and section 6.
 
+--------------------------------------------------------------------------------
+CORRESPONDING SOURCE (AGPL-3.0 §6) — how to obtain the exact source that
+corresponds to the binaries published in this repository's Releases
+--------------------------------------------------------------------------------
+
+We publish prebuilt binaries (the patched BambuStudio.dll and the standalone
+tool). Their corresponding source is fully obtainable, with no extra terms:
+
+  Upstream   : https://github.com/bambulab/BambuStudio
+  Baseline   : tag v02.09.02.65  (the upstream release our DLL is built from)
+  Patch set  : this repository, tag v1.0.0-alpha (patches/, src/ overlay files)
+  Build steps: docs/build-windows.md in this repository
+
+Reproduce the exact binary:
+
+  1. git clone https://github.com/bambulab/BambuStudio && cd BambuStudio
+  2. git checkout v02.09.02.65
+  3. git clone https://github.com/dww2-lab/start-gcode-tuner && cd start-gcode-tuner
+  4. apply every patch in patches/ to the checkout (git apply, in filename order)
+  5. follow docs/build-windows.md
+
+Expected result (verifies you built the same source we shipped):
+  BambuStudio.dll  sha256 828c32116ca1eda8e5800a72d4391dc7826969abbe56f2b7881a7dd0d13d43df
+                   size   120,413,184 bytes
+  StartGcodeTuner.exe (standalone tool) is built from tool/main.cpp with
+  tool/build.ps1; it is a plain Win32 program with no upstream code compiled in,
+  other than the header-only StartGcodeTuner.hpp logic.
+
+The upstream tag is public and permanent; the tag and patch set in this
+repository are not deleted or made private. If either ever becomes unavailable,
+we will republish the full source tarball in the Releases of this repository.
+
 Trademarks: "Bambu Lab", "Bambu Studio", "PrusaSlicer" and "Slic3r" are the
 property of their respective owners. This project is unofficial and is not
 affiliated with, endorsed by, or supported by Bambu Lab. The names are used
-only to describe what this patch applies to.
+only to describe what this patch applies to. The product name itself does not
+contain any third-party trademark.
 
 No official assets are redistributed here: no Bambu Lab binaries, no machine
 or filament presets, no icons or translations. Those are obtained by the user

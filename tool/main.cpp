@@ -68,7 +68,7 @@ static std::string w_to_utf8(const std::wstring& w)
 
 #define TR_U(t) tr(t).c_str()
 
-static const Tr T_TITLE        = {"Bambu Start G-code Tuner (standalone)",       "起始 G-code 调参器（独立版）"};
+static const Tr T_TITLE        = {"Start G-code Tuner (standalone)",       "起始 G-code 调参器（独立版）"};
 static const Tr T_MACHINE      = {"Printer / machine template:",                 "机型："};
 static const Tr T_FLOW         = {"Flow Calibration (M983/M984)",                "流量校准（M983/M984）"};
 static const Tr T_BED          = {"Bed Leveling (G29 A1 + M500)",                "热床调平（G29 A1 + M500）"};

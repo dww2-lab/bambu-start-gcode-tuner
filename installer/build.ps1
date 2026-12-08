@@ -6,7 +6,7 @@
         powershell -ExecutionPolicy Bypass -File installer\build.ps1 -SkipDisclaimer
 
     产物:
-        installer\dist\BambuGcodeTunerSetup.exe
+        installer\dist\StartGcodeTunerSetup.exe
 
     依赖:
         - .NET SDK（dotnet 命令）
@@ -24,7 +24,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$proj = Join-Path $root "BambuGcodeTunerSetup"
+$proj = Join-Path $root "StartGcodeTunerSetup"
 $repo = Split-Path -Parent $root
 $md = Join-Path $repo "DISCLAIMER.md"
 $txt = Join-Path $proj "disclaimer.txt"
@@ -50,7 +50,7 @@ if (-not $SkipDisclaimer) {
             throw "未找到 Python，且 $txt 不存在。请安装 Python 3 后重试，或使用 -SkipDisclaimer 并自行准备 disclaimer.txt"
         }
         Write-Warning "未找到 Python，跳过重新生成，使用现有 disclaimer.txt。"
-        Write-Warning "如果刚改过 DISCLAIMER.md，请先运行： python installer\tools\md2txt.py DISCLAIMER.md installer\BambuGcodeTunerSetup\disclaimer.txt"
+        Write-Warning "如果刚改过 DISCLAIMER.md，请先运行： python installer\tools\md2txt.py DISCLAIMER.md installer\StartGcodeTunerSetup\disclaimer.txt"
     }
 }
 else {
@@ -74,7 +74,7 @@ finally {
 }
 
 # 3) 收集产物
-$built = Join-Path $proj "bin\$Configuration\net471\BambuGcodeTunerSetup.exe"
+$built = Join-Path $proj "bin\$Configuration\net471\StartGcodeTunerSetup.exe"
 if (-not (Test-Path $built)) {
     throw "编译结束但没有找到 $built"
 }
@@ -82,14 +82,14 @@ if (-not (Test-Path $built)) {
 $dist = Join-Path $root "dist"
 if (-not (Test-Path $dist)) { New-Item -ItemType Directory -Path $dist | Out-Null }
 
-Copy-Item -LiteralPath $built -Destination (Join-Path $dist "BambuGcodeTunerSetup.exe") -Force
+Copy-Item -LiteralPath $built -Destination (Join-Path $dist "StartGcodeTunerSetup.exe") -Force
 
 $cfg = "$built.config"
 if (Test-Path $cfg) {
-    Copy-Item -LiteralPath $cfg -Destination (Join-Path $dist "BambuGcodeTunerSetup.exe.config") -Force
+    Copy-Item -LiteralPath $cfg -Destination (Join-Path $dist "StartGcodeTunerSetup.exe.config") -Force
 }
 
-$fi = Get-Item (Join-Path $dist "BambuGcodeTunerSetup.exe")
+$fi = Get-Item (Join-Path $dist "StartGcodeTunerSetup.exe")
 $sha = (Get-FileHash -LiteralPath $fi.FullName -Algorithm SHA256).Hash.ToLower()
 Write-Host ""
 Write-Host "==> 完成"

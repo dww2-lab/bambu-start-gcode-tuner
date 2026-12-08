@@ -55,7 +55,7 @@ Bambu Studio 的「发送打印」对话框里有「自动热床调平」「动�
 
 ### 方式一：用安装程序（推荐）
 
-`installer/dist/BambuGcodeTunerSetup.exe` —— 约 90 KB 单文件，基于 .NET Framework 4.7.1（Win10 1803+ / Win11 系统自带），**不需要安装任何运行时**。
+`installer/dist/StartGcodeTunerSetup.exe` —— 约 90 KB 单文件，基于 .NET Framework 4.7.1（Win10 1803+ / Win11 系统自带），**不需要安装任何运行时**。
 
 用法：把编译好的 `BambuStudio.dll` 放在 exe 同目录（或同目录的 `payload\` 下），双击运行。
 
@@ -75,13 +75,13 @@ Bambu Studio 的「发送打印」对话框里有「自动热床调平」「动�
 
 ```bat
 :: 指定安装目录与 DLL
-BambuGcodeTunerSetup.exe --root "D:\Portable\Bambu Studio" --payload "D:\build\BambuStudio.dll"
+StartGcodeTunerSetup.exe --root "D:\Portable\Bambu Studio" --payload "D:\build\BambuStudio.dll"
 
 :: 无人值守（跳过界面，但校验一步不少；退出码 0=成功 1=失败）
-BambuGcodeTunerSetup.exe --quiet --root "..." --payload "..." --log setup.log --kill
+StartGcodeTunerSetup.exe --quiet --root "..." --payload "..." --log setup.log --kill
 
 :: 只还原
-BambuGcodeTunerSetup.exe --quiet --restore --root "..."
+StartGcodeTunerSetup.exe --quiet --restore --root "..."
 ```
 
 构建安装程序见 [installer/README.md](installer/README.md)。
@@ -112,7 +112,7 @@ bambu-studio.exe --datadir "D:\bs-dev-data"
 
 ## 还原
 
-- **DLL**：用安装程序点「还原官方 DLL」，或命令行 `BambuGcodeTunerSetup.exe --quiet --restore --root "..."`。它会把 `BambuStudio.dll.official.bak` 复制回去并移除安装记录
+- **DLL**：用安装程序点「还原官方 DLL」，或命令行 `StartGcodeTunerSetup.exe --quiet --restore --root "..."`。它会把 `BambuStudio.dll.official.bak` 复制回去并移除安装记录
 - 也可以手动恢复 `BambuStudio.dll.official.bak`，或直接重装官方版本
 - **预设**：把 `*.json.capbak` 改名回 `*.json`（`system\BBL\machine\` 下，A1 通常是 `Bambu Lab A1 0.4 nozzle template machine_start_gcode.json.capbak`）
 - 或者把三个开关全部打开，`apply()` 会还原成与原文件**逐字节相同**的内容
@@ -167,7 +167,7 @@ build_win.bat -d C:\deps
 | **局域网（LAN 模式）打印** | 预计不受影响 | 局域网直连走独立代码路径，未做签名拦截（待更多机型实测确认） |
 | 切片导出 / SD 卡 / U 盘打印 | ❌ 不受影响 | 与网络插件无关 |
 
-**方案一（推荐）：独立版工具 `BambuGcodeTuner.exe`** —— 约 0.5 MB 的绿色单文件（见 Releases 的 `BambuGcodeTuner-StandaloneTool.zip`），**完全不替换 DLL**，直接改写机器预设的起始 G-code 模板：同一套无损改写逻辑、同样的三开关，签名校验永远不会触发，云端打印、账号、固件更新全部正常。支持两种界面：**悬浮面板**（`--float`，置顶小窗自动吸附 Studio 窗口右缘、跟随移动、Studio 最小化时自动隐藏，体验最接近内嵌）和传统主窗口；改完重启 Studio 生效。源码在 `tool/`，构建见 `tool/build.ps1`。
+**方案一（推荐）：独立版工具 `StartGcodeTuner.exe`** —— 约 0.5 MB 的绿色单文件（见 Releases 的 `StartGcodeTuner-StandaloneTool.zip`），**完全不替换 DLL**，直接改写机器预设的起始 G-code 模板：同一套无损改写逻辑、同样的三开关，签名校验永远不会触发，云端打印、账号、固件更新全部正常。支持两种界面：**悬浮面板**（`--float`，置顶小窗自动吸附 Studio 窗口右缘、跟随移动、Studio 最小化时自动隐藏，体验最接近内嵌）和传统主窗口；改完重启 Studio 生效。源码在 `tool/`，构建见 `tool/build.ps1`。
 
 **方案二：补丁 DLL + 还原工作流** —— 开关改动写的是**机器预设 JSON**，与 DLL 无关：
 > **① 拨好开关 → ② 安装程序点「还原官方 DLL」→ ③ 正常云端打印。**
@@ -210,7 +210,7 @@ DISCLAIMER.md   免责声明与使用条款（使用前必读，安装程序会�
 - 本项目是 [Bambu Studio](https://github.com/bambulab/BambuStudio)（AGPL-3.0，基于 PrusaSlicer）的衍生修改，整体同样以 **AGPL-3.0** 发布，见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)
 - **不隶属于、也未获 Bambu Lab 背书**；"Bambu Lab"、"Bambu Studio" 为其商标，此处仅作说明性使用
 - 仓库**不包含**任何 Bambu 官方二进制、机器/耗材预设或图标资源，这些请从官方渠道获取
-- 本项目**不发布预编译 DLL**：它绑定具体版本，且分发二进制需要同时提供完整对应源码（AGPL）。需要二进制请自行编译，或按 AGPL 自行发布并附源码
+- 本项目**发布的二进制**（补丁 DLL、独立版工具）都附带明确的对应源码获取方式：上游 tag + 本仓库 tag + patch + 构建步骤，见 [NOTICE](NOTICE) 的 "CORRESPONDING SOURCE" 一节；也给出了构建后应得到的 DLL sha256，可自证同源
 - 修改机器预设、替换官方组件属于有风险操作：可能影响打印质量、可能失去保修、极端情况下可能损坏设备。**请自行评估，作者不承担任何责任**
 - 完整的免责条款、各校准项关闭后的具体后果、责任限制的边界，见 [DISCLAIMER.md](DISCLAIMER.md)（**使用前请阅读**）
 
@@ -220,4 +220,4 @@ Unofficial patch for Bambu Studio (≥ 02.09.02.65) that adds a **Start G-code**
 
 Source patches only, AGPL-3.0, no official binaries bundled. Tested on Windows with A1 0.4 nozzle. Build instructions in [docs/build-windows.md](docs/build-windows.md).
 
-**Important — cloud printing restriction (error -26):** after replacing the DLL, sending prints via your Bambu account is blocked by Bambu's closed-source network plugin (`bambu_networking.dll`), which performs an Authenticode signature check on the host. This is Bambu's anti-tampering mechanism and this project does **not** bypass it. Two unaffected paths: the **standalone tool** (`BambuGcodeTuner.exe`, see `tool/` and the `BambuGcodeTuner-StandaloneTool.zip` release asset) never touches the DLL at all — same lossless rewriting logic, same switches, no signature check involved; or the restore workflow: flip the switches → restore the official DLL with the installer → print via cloud as usual — switch changes live in the **machine preset JSON**, so they keep working after the restore. LAN-mode printing and slicing/export are expected to be unaffected.
+**Important — cloud printing restriction (error -26):** after replacing the DLL, sending prints via your Bambu account is blocked by Bambu's closed-source network plugin (`bambu_networking.dll`), which performs an Authenticode signature check on the host. This is Bambu's anti-tampering mechanism and this project does **not** bypass it. Two unaffected paths: the **standalone tool** (`StartGcodeTuner.exe`, see `tool/` and the `StartGcodeTuner-StandaloneTool.zip` release asset) never touches the DLL at all — same lossless rewriting logic, same switches, no signature check involved; or the restore workflow: flip the switches → restore the official DLL with the installer → print via cloud as usual — switch changes live in the **machine preset JSON**, so they keep working after the restore. LAN-mode printing and slicing/export are expected to be unaffected.

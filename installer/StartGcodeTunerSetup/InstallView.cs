@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -219,8 +219,8 @@ namespace BambuGcodeTunerSetup
             panel.SetColumnSpan(head, 2);
 
             // 提示 DLL 的正规获取渠道：本项目仓库 Releases 页（与 Studio 版本一致 + 带 .tunerinfo 校验清单）
-            const string RepoUrl        = "https://github.com/dww2-lab/bambu-start-gcode-tuner/releases";
-            const string RepoUrlDisplay = "github.com/dww2-lab/bambu-start-gcode-tuner/releases";
+            const string RepoUrl        = "https://github.com/dww2-lab/start-gcode-tuner/releases";
+            const string RepoUrlDisplay = "github.com/dww2-lab/start-gcode-tuner/releases";
             string hintPrefix = "还没有 BambuStudio.dll？请到本项目仓库的 Releases 页下载与你 Studio 版本一致的 DLL 发行包\r\n" +
                                 "（DLL 与 .tunerinfo 校验清单一并放入即可，安装器会自动核对版本与哈希）：\r\n";
             var hint = new LinkLabel

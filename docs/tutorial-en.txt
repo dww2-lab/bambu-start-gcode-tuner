@@ -1,6 +1,6 @@
-Start G-code Tuner (Bambu G-code Tuner) - User Guide
+Start G-code Tuner (Start G-code Tuner) - User Guide
 Version: v1.0.0-alpha
-Project home: https://github.com/dww2-lab/bambu-start-gcode-tuner
+Project home: https://github.com/dww2-lab/start-gcode-tuner
 License: AGPL-3.0 - Third-party unofficial tool, not affiliated with Bambu Lab in any way
 
 ======================================================
@@ -62,7 +62,7 @@ Tested by the author on Windows 11 + Bambu Studio 02.09.02.65 + A1 0.4.
      installer -> cloud printing works again. The switch settings are stored
      in the machine preset and keep working after the restore.
    - Do not want to touch the signature check at all: use the standalone
-     tool BambuGcodeTuner.exe instead - it never replaces the DLL.
+     tool StartGcodeTuner.exe instead - it never replaces the DLL.
    If you send prints via cloud daily and do not want the extra restore step,
    evaluate this before installing.
 
@@ -73,7 +73,7 @@ Tested by the author on Windows 11 + Bambu Studio 02.09.02.65 + A1 0.4.
       .tunerinfo manifest; put both files into the installer folder or the
       payload folder - the installer verifies version and hash
       automatically):
-      https://github.com/dww2-lab/bambu-start-gcode-tuner/releases
+      https://github.com/dww2-lab/start-gcode-tuner/releases
    b) If your version is not listed, build it yourself per
       docs/build-windows.md on the project page, or obtain it from someone
       you fully trust who uses the same version.
@@ -106,10 +106,10 @@ Tested by the author on Windows 11 + Bambu Studio 02.09.02.65 + A1 0.4.
 Step 1: Obtain a BambuStudio.dll matching your Studio version (see 2.2:
         download from Releases or build it yourself), and put the DLL and
         its .tunerinfo manifest into this folder (next to
-        BambuGcodeTunerSetup.exe) or into the payload folder. The
+        StartGcodeTunerSetup.exe) or into the payload folder. The
         installer auto-detects the DLL next to the exe on startup.
 
-Step 2: Double-click BambuGcodeTunerSetup.exe
+Step 2: Double-click StartGcodeTunerSetup.exe
         (if SmartScreen appears, handle it per 2.3 above).
 
 Step 3: Read the disclaimer in full - you must scroll to the last line
@@ -185,7 +185,7 @@ reinstall the patched DLL.
   BambuStudio.dll.official.bak created automatically in the install
   directory is the original backup from the first install; after
   restoring, the application is identical to the official build.
-- Command line: BambuGcodeTunerSetup.exe --quiet --restore
+- Command line: StartGcodeTunerSetup.exe --quiet --restore
 - Last resort: reinstall the official software.
 
 ======================================================
