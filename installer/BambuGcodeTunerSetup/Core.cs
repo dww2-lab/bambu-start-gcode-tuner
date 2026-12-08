@@ -590,18 +590,21 @@ namespace BambuGcodeTunerSetup
             }
             else
             {
-                // Studio 升级后，旧备份属于上一个版本。若备份版本与当前 Studio 不一致，
-                // 就用当前 DLL 刷新它——否则「还原官方」会把旧版 DLL 盖到新版 Studio 上，
-                // 版本错配可能直接闪退。只认非本工具构建的 DLL 作来源：本工具产物
-                // 的 FileDescription 带 StartGcodeTuner 字样，不能拿来当"官方原版"。
-                string bakVer = FileVersion(si.BackupPath);
-                bool stale = bakVer.Length > 0 && si.Version.Length > 0 && bakVer != si.Version;
-                if (stale && !IsTunerBuild(si.DllPath))
+                // Studio 升级后，旧备份属于上一个版本。官方 DLL 没有版本资源（FileVersion 为空），
+                // 没法比版本号，改用安装记录里的 original_sha256 比对当前 DLL：不一致说明 Studio
+                // 被升级过，就用当前 DLL 刷新备份，否则「还原官方」会把旧版 DLL 盖到新版上，
+                // 版本错配可能直接闪退。只认非本工具构建的 DLL 作来源：本工具产物的
+                // FileDescription 带 StartGcodeTuner 字样，不能拿来当"官方原版"。
+                var rec = ReadMarker(si.MarkerPath);
+                string recSha = rec.ContainsKey("original_sha256") ? rec["original_sha256"] : "";
+                bool upgraded = !IsTunerBuild(si.DllPath) && recSha.Length > 0 && shaOrig.Length > 0 &&
+                                !string.Equals(recSha, shaOrig, StringComparison.OrdinalIgnoreCase);
+                if (upgraded)
                 {
                     try
                     {
                         File.Copy(si.DllPath, si.BackupPath, true);
-                        r.Add("原 DLL 备份来自 " + bakVer + "，已刷新为当前版本 " + si.Version + "（" + (sizeOrig / 1048576) + " MB）");
+                        r.Add("检测到 Bambu Studio 已升级，原 DLL 备份已刷新为当前版本（" + (sizeOrig / 1048576) + " MB）");
                     }
                     catch (Exception ex)
                     {
