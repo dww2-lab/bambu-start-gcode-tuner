@@ -5,6 +5,19 @@ License: AGPL-3.0 - Third-party unofficial tool, not affiliated with Bambu Lab i
 
 ======================================================
 
+  [!] READ BEFORE INSTALLING: replacing the DLL makes cloud printing
+      UNAVAILABLE (error -26).
+      That is the signature check of Bambu's closed-source network plugin,
+      not a defect of this tool, and this project does not bypass it.
+      - Cloud "Send Print": blocked, "software is not signed"
+      - LAN printing / slice export / SD card: unaffected
+      - Need cloud: click "Restore official DLL" in the installer; the
+        switch settings live in the machine preset and keep working
+      Details: section 2.1 and section 5.
+
+
+======================================================
+
 1. What This Is
 
 This tool adds a collapsible "Start G-code" section to the Bambu Studio
@@ -32,13 +45,28 @@ automatically before any modification.
 Supported printers: Flow Calibration / Bed Leveling switches appear only
 on models that contain those blocks (A1, A1 mini); the Startup Vibration
 Check switch works on all models.
-Tested by the author on Windows 11 + Bambu Studio 02.09.02.62 / 02.09.02.65 + A1 0.4.
+Tested by the author on Windows 11 + Bambu Studio 02.09.02.65 + A1 0.4.
 
 ======================================================
 
-2. Three Things to Know Before Installing
+2. Five Things to Know Before Installing
 
-1. You need a BambuStudio.dll matching your installed Bambu Studio version.
+1. Replacing the DLL makes Bambu cloud "Send Print" UNAVAILABLE (error -26
+   "software is not signed"). It is the signature check that Bambu's
+   closed-source network plugin runs against the host program - an
+   anti-tampering mechanism this project does not bypass.
+   - Blocked: sending prints via your Bambu account
+   - Unaffected: LAN-mode printing, slice export, SD/USB printing, account
+     login, firmware update
+   - Want both: flip the switches -> click "Restore official DLL" in the
+     installer -> cloud printing works again. The switch settings are stored
+     in the machine preset and keep working after the restore.
+   - Do not want to touch the signature check at all: use the standalone
+     tool BambuGcodeTuner.exe instead - it never replaces the DLL.
+   If you send prints via cloud daily and do not want the extra restore step,
+   evaluate this before installing.
+
+2. You need a BambuStudio.dll matching your installed Bambu Studio version.
    This zip does not include the DLL. Two ways to get one:
    a) Download the DLL release matching your Studio version from the
       project's Releases page (it contains BambuStudio.dll and a matching
@@ -52,37 +80,37 @@ Tested by the author on Windows 11 + Bambu Studio 02.09.02.62 / 02.09.02.65 + A1
    A mismatched DLL is hard-blocked by the installer and will not be
    installed.
 
-2. On first launch Windows may show "Windows protected your PC".
+3. On first launch Windows may show "Windows protected your PC".
    This is because the exe is not code-signed (signing certificates cost
    money) - it is not a virus. Click "More info" -> "Run anyway".
    Antivirus software may flag it; add a trust rule or temporarily disable
    it.
 
-3. Disabling "Bed Leveling" carries real risk: after skipping G29 the
+4. Disabling "Bed Leveling" carries real risk: after skipping G29 the
    machine only reuses the last saved mesh. If the build plate was
    changed, has residue, is not seated properly, or the Z axis was
    touched, the first layer may fail or even scrape the plate. The
    software shows a risk-confirmation dialog once before writing.
 
-4. Disabling "Startup Vibration Check" is usually harmless: vibration
+5. Disabling "Startup Vibration Check" is usually harmless: vibration
    compensation during printing stays on and keeps using the last saved
    parameters. But if the printer was recently moved, bumped, or had its
    belt tension changed, resonance has changed and ringing may get
    heavier with the old parameters. A notice dialog pops up before
    writing.
 
-======================================================
+=====================================================
 
 3. Installation Steps
 
-Step 1: Obtain a BambuStudio.dll matching your Studio version (see 2.1:
+Step 1: Obtain a BambuStudio.dll matching your Studio version (see 2.2:
         download from Releases or build it yourself), and put the DLL and
         its .tunerinfo manifest into this folder (next to
         BambuGcodeTunerSetup.exe) or into the payload folder. The
         installer auto-detects the DLL next to the exe on startup.
 
 Step 2: Double-click BambuGcodeTunerSetup.exe
-        (if SmartScreen appears, handle it per 2.2 above).
+        (if SmartScreen appears, handle it per 2.3 above).
 
 Step 3: Read the disclaimer in full - you must scroll to the last line
         before the checkbox unlocks; check it and click "Agree and
@@ -182,6 +210,17 @@ Q: Bambu Studio was updated - does the patch still work?
 A: Application updates overwrite the DLL. Recompile the DLL for the new
    version and reinstall. If the official update changed the preset
    format, the patch needs re-adapting too.
+
+Q: I set the switches, but later they went back to "On"?
+A: The switches are written into Studio's system preset cache
+   (%APPDATA%\BambuStudio\system\BBL\machine\...template
+   machine_start_gcode.json). These operations re-extract that cache and
+   overwrite your settings - you have to flip the switches again:
+     - updating / reinstalling Bambu Studio
+     - "Restore default presets" inside Studio
+     - clearing or migrating %APPDATA%\BambuStudio
+   Restart Studio after flipping, or the in-memory config stays stale.
+   The original content is kept next to it as *.capbak and is never lost.
 
 Q: Cloud send-print fails with error -26 / "software is not signed"?
 A: See section 5. This is Bambu's official plugin verifying the host
