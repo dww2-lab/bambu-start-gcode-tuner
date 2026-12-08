@@ -38,3 +38,4 @@ _ptest/
 # 安装程序产物：源码在同一仓库，AGPL 允许随源码一起分发
 !installer/dist/*.exe
 !installer/dist/*.exe.config
+installer/tools/_check_trans.py

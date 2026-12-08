@@ -945,6 +945,13 @@ static int pp_main(const std::wstring& path_w)
             return pp_begins(t, "M970.") || pp_begins(t, "M970 ") ||
                    pp_begins(t, "M974 ") || pp_begins(t, "M974.");
         }, seen);
+        // 与 DLL 线 cap_post_scan_rehome() 对齐：激振扫描关掉后，紧跟其后的
+        // "G28 X ; re-home XY"（扫描甩动后的校正归零）就成了多余动作——工具头
+        // 根本没被甩过，X 仍是起始归零的有效值。不注释掉，用户会白等一次顶限位。
+        // 复用核心库同一份实现，只把标记前缀换成后处理自己的 ;@@PP-OFF vibe;
+        // 无条件调用：函数自己保证幂等（已标过就返回 false），而 cap() 对已带
+        // 前缀的行会跳过、n_vibe 会算成 0，用它做前置判断反而会漏掉补救归零。
+        if (cap_post_scan_rehome(lines, ";@@PP-OFF vibe;")) ++n_vibe;
     }
 
     char summary[512];
