@@ -66,19 +66,25 @@ Tested by the author on Windows 11 + Bambu Studio 02.09.02.65 + A1 0.4.
    If you send prints via cloud daily and do not want the extra restore step,
    evaluate this before installing.
 
-2. You need a BambuStudio.dll matching your installed Bambu Studio version.
-   This zip does not include the DLL. Two ways to get one:
-   a) Download the DLL release matching your Studio version from the
-      project's Releases page (it contains BambuStudio.dll and a matching
-      .tunerinfo manifest; put both files into the installer folder or the
-      payload folder - the installer verifies version and hash
-      automatically):
-      https://github.com/dww2-lab/start-gcode-tuner/releases
-   b) If your version is not listed, build it yourself per
-      docs/build-windows.md on the project page, or obtain it from someone
-      you fully trust who uses the same version.
-   A mismatched DLL is hard-blocked by the installer and will not be
-   installed.
+2. You must supply a BambuStudio.dll matching your installed Studio version.
+   This zip does not include the DLL, and this project NO LONGER ships
+   prebuilt DLLs - the DLL is tightly bound to one Studio version, and
+   distributing the binary would also trigger the AGPL obligation to provide
+   the complete corresponding source. Only source and patches are published.
+   Two ways to get a DLL:
+   a) Build it yourself: follow docs/build-windows.md on the project page,
+      take the upstream bambulab/BambuStudio source at tag v02.09.02.65 and
+      apply the patches in patches/. The result pairs with Studio 02.09.02.65.
+   b) Obtain a copy from someone you fully trust who runs the same Studio
+      version.
+   Put BambuStudio.dll and its .tunerinfo manifest into the installer folder
+   or the payload folder; the installer verifies version and hash and
+   hard-blocks a mismatch.
+
+   [Don't want to build a DLL at all?] Use the standalone tool
+   StartGcodeTuner.exe instead - it rewrites the same machine preset, gives
+   the same effect, needs no installer, never touches the signature check,
+   and leaves cloud printing working. Pick one path; you do not need both.
 
 3. On first launch Windows may show "Windows protected your PC".
    This is because the exe is not code-signed (signing certificates cost
@@ -103,11 +109,14 @@ Tested by the author on Windows 11 + Bambu Studio 02.09.02.65 + A1 0.4.
 
 3. Installation Steps
 
-Step 1: Obtain a BambuStudio.dll matching your Studio version (see 2.2:
-        download from Releases or build it yourself), and put the DLL and
-        its .tunerinfo manifest into this folder (next to
-        StartGcodeTunerSetup.exe) or into the payload folder. The
-        installer auto-detects the DLL next to the exe on startup.
+Step 1: Prepare a BambuStudio.dll matching your Studio version yourself
+        (see 2.2: build it per docs/build-windows.md, or get a same-version
+        copy from someone you trust), and put the DLL and its .tunerinfo
+        manifest into this folder (next to StartGcodeTunerSetup.exe) or into
+        the payload folder. The installer auto-detects the DLL next to the
+        exe on startup.
+        Do not want to build a DLL? Skip the installer and use the
+        standalone tool instead.
 
 Step 2: Double-click StartGcodeTunerSetup.exe
         (if SmartScreen appears, handle it per 2.3 above).
