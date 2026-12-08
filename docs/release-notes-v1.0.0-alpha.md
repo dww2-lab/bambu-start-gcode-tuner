@@ -29,11 +29,14 @@ The installer ships in two languages; the DLL is one language-adaptive build (sh
 | `BambuGcodeTuner-StandaloneTool.zip` | EN+ZH / 双语界面 | **Standalone tool** (no DLL replacement, cloud printing unaffected; floating panel + main window + CLI) 独立版工具 |
 | `BambuGcodeTuner-v1.0.0-alpha-EN.zip` | English | Installer (EN UI) + English user guide |
 | `BambuGcodeTuner-v1.0.0-alpha-CN.zip` | 中文 | 安装器（中文界面）+ 中文使用教程 |
-| `BambuStudio-dll-02.09.02.62.zip` | EN+ZH UI / 双语界面 | Patched `BambuStudio.dll` + `.tunerinfo` manifest (**only for Studio 02.09.02.62** / 仅适用 Studio **02.09.02.62**) |
+| `BambuStudio-dll-02.09.02.65.zip` | EN+ZH UI / 双语界面 | Patched `BambuStudio.dll` + `.tunerinfo` manifest (**only for Studio 02.09.02.65** / 仅适用 Studio **02.09.02.65**) |
 
-**Install (EN):** unzip both packages → put the DLL **and** its `.tunerinfo` manifest into the installer's `payload` folder → run `BambuGcodeTunerSetup.exe` → the checklist should show a green "Version match: 02.09.02.62" → Install. See the User Guide in the installer zip.
+**Install (EN):** unzip both packages → put the DLL **and** its `.tunerinfo` manifest into the installer's `payload` folder → run `BambuGcodeTunerSetup.exe` → the checklist should show a green "Version match: 02.09.02.65" → Install. See the User Guide in the installer zip.
 
-**安装（中文）：** 分别解压 → 把 DLL 和它的 `.tunerinfo` 清单一起放进安装器的 `payload` 文件夹 → 运行 `BambuGcodeTunerSetup.exe` → 校验列表显示绿色「版本一致：02.09.02.62」→ 开始安装。详见安装器压缩包内的《使用教程》。
+**Upgrading Studio?** The installer now refreshes `BambuStudio.dll.official.bak` when it detects the backup belongs to an older Studio build, so "restore official" always puts back a matching DLL.
+**Studio 升级过？** 安装器现在会检查备份版本：如果 `.official.bak` 来自旧版 Studio，会用当前版本刷新它，避免「还原官方」把旧版 DLL 盖到新版上。
+
+**安装（中文）：** 分别解压 → 把 DLL 和它的 `.tunerinfo` 清单一起放进安装器的 `payload` 文件夹 → 运行 `BambuGcodeTunerSetup.exe` → 校验列表显示绿色「版本一致：02.09.02.65」→ 开始安装。详见安装器压缩包内的《使用教程》。
 
 ---
 

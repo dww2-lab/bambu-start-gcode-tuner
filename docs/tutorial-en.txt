@@ -8,7 +8,7 @@ License: AGPL-3.0 - Third-party unofficial tool, not affiliated with Bambu Lab i
 1. What This Is
 
 This tool adds a collapsible "Start G-code" section to the Bambu Studio
-(>= 02.09.02.62) sidebar with three switches:
+(>= 02.09.02.65) sidebar with three switches:
 - "Flow Calibration" / "Bed Leveling": the corresponding checkboxes in the
   official print dialog do not take effect on the A1 / A1 mini - the
   machine still runs the calibration blocks inside the machine preset's
@@ -32,7 +32,7 @@ automatically before any modification.
 Supported printers: Flow Calibration / Bed Leveling switches appear only
 on models that contain those blocks (A1, A1 mini); the Startup Vibration
 Check switch works on all models.
-Tested by the author only on Windows 11 + Bambu Studio 02.09.02.62 + A1 0.4.
+Tested by the author on Windows 11 + Bambu Studio 02.09.02.62 / 02.09.02.65 + A1 0.4.
 
 ======================================================
 

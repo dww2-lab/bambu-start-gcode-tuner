@@ -590,7 +590,28 @@ namespace BambuGcodeTunerSetup
             }
             else
             {
+                // Studio 升级后，旧备份属于上一个版本。若备份版本与当前 Studio 不一致，
+                // 就用当前 DLL 刷新它——否则「还原官方」会把旧版 DLL 盖到新版 Studio 上，
+                // 版本错配可能直接闪退。只认非本工具构建的 DLL 作来源：本工具产物
+                // 的 FileDescription 带 StartGcodeTuner 字样，不能拿来当"官方原版"。
+                string bakVer = FileVersion(si.BackupPath);
+                bool stale = bakVer.Length > 0 && si.Version.Length > 0 && bakVer != si.Version;
+                if (stale && !IsTunerBuild(si.DllPath))
+                {
+                    try
+                    {
+                        File.Copy(si.DllPath, si.BackupPath, true);
+                        r.Add("原 DLL 备份来自 " + bakVer + "，已刷新为当前版本 " + si.Version + "（" + (sizeOrig / 1048576) + " MB）");
+                    }
+                    catch (Exception ex)
+                    {
+                        r.Add("刷新原 DLL 备份失败（不影响安装）：" + ex.Message);
+                    }
+                }
+                else
+                {
                 r.Add("原 DLL 备份已存在，保留不覆盖（" + Path.GetFileName(si.BackupPath) + "）");
+                }
             }
 
             // 2. 若来源文件比对不上哈希，先算出来
@@ -850,6 +871,18 @@ namespace BambuGcodeTunerSetup
             }
             catch { }
             return d;
+        }
+
+        /// <summary>判断某个 DLL 是不是本工具构建的产物（版本资源里的 FileDescription 带标记）。</summary>
+        public static bool IsTunerBuild(string path)
+        {
+            try
+            {
+                if (!File.Exists(path)) return false;
+                string desc = FileVersionInfo.GetVersionInfo(path).FileDescription ?? "";
+                return desc.IndexOf("StartGcodeTuner", StringComparison.OrdinalIgnoreCase) >= 0;
+            }
+            catch { return false; }
         }
     }
 }

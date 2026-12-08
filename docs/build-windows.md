@@ -13,7 +13,7 @@
 ## 1. 取源码并打补丁
 
 ```bat
-git clone --branch v02.09.02.62 https://github.com/bambulab/BambuStudio.git
+git clone --branch v02.09.02.65 https://github.com/bambulab/BambuStudio.git
 cd BambuStudio
 git -c core.autocrlf=false apply -p1 --check ..\bambu-start-gcode-tuner\patches\*.patch
 git -c core.autocrlf=false apply -p1 ..\bambu-start-gcode-tuner\patches\*.patch

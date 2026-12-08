@@ -2,7 +2,7 @@
 
 给 Bambu Studio 左侧栏加一栏「起始 G-code」，用来**真正**关掉 A1 / A1 mini 的流量校准、热床调平，以及**全部机型**开机时那声巨大 "brrrr" 的震动校准激振扫描。
 
-> 非官方项目，不隶属于 Bambu Lab。基于 Bambu Studio 02.09.02.62 源码修改，遵循 AGPL-3.0。
+> 非官方项目，不隶属于 Bambu Lab。基于 Bambu Studio 02.09.02.65 源码修改，遵循 AGPL-3.0。
 >
 > **本项目会改写机器预设、可选替换官方 DLL。使用前请阅读 [DISCLAIMER.md](DISCLAIMER.md)。**
 
@@ -37,7 +37,7 @@ Bambu Studio 的「发送打印」对话框里有「自动热床调平」「动�
 
 ## 支持的机型
 
-按 02.09.02.62 官方预设实测扫描（判断依据是各机型 `machine_start_gcode` 里有没有对应标记）：
+按 02.09.02.65 官方预设实测扫描（判断依据是各机型 `machine_start_gcode` 里有没有对应标记）：
 
 | 机型 | 流量校准 | 热床调平 | 开机震动校准 |
 |---|---|---|---|
@@ -124,7 +124,7 @@ bambu-studio.exe --datadir "D:\bs-dev-data"
 
 ```bat
 :: 1. 取源码（与补丁同一个版本）
-git clone --branch v02.09.02.62 https://github.com/bambulab/BambuStudio.git
+git clone --branch v02.09.02.65 https://github.com/bambulab/BambuStudio.git
 
 :: 2. 打补丁（-c core.autocrlf=false 避免行尾被自动转换）
 cd BambuStudio
@@ -175,7 +175,7 @@ build_win.bat -d C:\deps
 
 ## 已知限制
 
-- **版本锁定**：补丁针对 02.09.02.62。其它版本要先确认 `Plater.cpp` / `SelectMachine.cpp` 对应位置没变
+- **版本锁定**：补丁针对 02.09.02.65（已验证与 02.09.02.62 兼容：`Plater.cpp` / `SelectMachine.cpp` 两版完全一致，`GUI_App.cpp` 仅上游改了一处无关代码）。其它版本要先确认对应位置没变
 - **官方升级会覆盖** `BambuStudio.dll`，补丁随之失效，需要用新源码重编
 - 侧栏没有隐藏「该机型不存在」的开关（对话框那边会隐藏）
 - 官方更新预设库会重新释放 `system/BBL`，把你的 `;@@CAP-…` 改写冲掉（不会报错，只是恢复默认）
@@ -216,7 +216,7 @@ DISCLAIMER.md   免责声明与使用条款（使用前必读，安装程序会�
 
 ## English
 
-Unofficial patch for Bambu Studio (≥ 02.09.02.62) that adds a **Start G-code** panel to the left sidebar with three toggle switches: **Flow Calibration**, **Bed Leveling** and **Startup Vibration Check**. On A1 / A1 mini the "Auto bed leveling" / "Dynamic flow calibration" checkboxes in the print dialog are no-ops: the firmware still runs the `M622 J1` blocks inside the machine preset's `machine_start_gcode`. This patch lets you comment those blocks out (and restore them losslessly) from the UI, editing only the `machine_start_gcode` string of the current machine preset. The **Startup Vibration Check** switch targets the `M970`/`M974` excitation sweep — the loud "brrrr" shake before every print — via line-level matching that works on **all 31 machine presets**; vibration compensation during printing (`M975`) is untouched and still uses the last saved calibration; disabling it also removes the redundant `G28 X ; re-home XY` right after the sweep (it only exists to correct the toolhead after the sweep), while the initial homing is kept. Turning **bed leveling off** shows a risk-confirmation dialog first, and disabling the vibration check shows a notice about degraded print quality if the printer was recently moved or belts re-tensioned.
+Unofficial patch for Bambu Studio (≥ 02.09.02.65) that adds a **Start G-code** panel to the left sidebar with three toggle switches: **Flow Calibration**, **Bed Leveling** and **Startup Vibration Check**. On A1 / A1 mini the "Auto bed leveling" / "Dynamic flow calibration" checkboxes in the print dialog are no-ops: the firmware still runs the `M622 J1` blocks inside the machine preset's `machine_start_gcode`. This patch lets you comment those blocks out (and restore them losslessly) from the UI, editing only the `machine_start_gcode` string of the current machine preset. The **Startup Vibration Check** switch targets the `M970`/`M974` excitation sweep — the loud "brrrr" shake before every print — via line-level matching that works on **all 31 machine presets**; vibration compensation during printing (`M975`) is untouched and still uses the last saved calibration; disabling it also removes the redundant `G28 X ; re-home XY` right after the sweep (it only exists to correct the toolhead after the sweep), while the initial homing is kept. Turning **bed leveling off** shows a risk-confirmation dialog first, and disabling the vibration check shows a notice about degraded print quality if the printer was recently moved or belts re-tensioned.
 
 Source patches only, AGPL-3.0, no official binaries bundled. Tested on Windows with A1 0.4 nozzle. Build instructions in [docs/build-windows.md](docs/build-windows.md).
 
